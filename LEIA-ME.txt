@@ -33,6 +33,15 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    Guarde o ficheiro recebido (Fichas_....fichas.txt) e abra Telemóvel → Fichas recebidas do telemóvel →
    "Importar ficheiro do telemóvel". Confira cada ficha e carregue em "Aprovar: passar a sócio" (ou "Rejeitar").
 
+6) COTAS COBRADAS PELOS COBRADORES
+   No programa: Telemóvel → Enviar lista de cotas a um cobrador → escolha o cobrador. O programa cria um ficheiro
+   protegido (Lista_cotas_....txt) com as cotas em dívida dos sócios desse cobrador; envie-o ao cobrador pelo WhatsApp.
+   No telemóvel do cobrador: separador "Cotas" → "Abrir a lista de cotas recebida" → escolher o ficheiro.
+   Ao receber uma cota: "Recebi" → forma de pagamento → Confirmar. Funciona sem Internet.
+   Para enviar: "Enviar para o programa" (segue no mesmo ficheiro que as fichas).
+   No programa: Telemóvel → Cotas recebidas pelos cobradores → "Importar ficheiro do telemóvel" → confirmar os
+   pagamentos. As linhas a vermelho têm avisos (valor diferente, cota já paga, sócio de outro cobrador...).
+
 TELEMÓVEL PERDIDO: Telemóvel → Telemóveis autorizados → selecione-o → "Retirar autorização".
 Os ficheiros desse telemóvel deixam de ser aceites.
 
