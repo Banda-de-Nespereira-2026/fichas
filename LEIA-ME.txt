@@ -30,7 +30,7 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    Depois de o ficheiro chegar, carregue em "Sim, apagar as fichas enviadas".
 
 5) NO COMPUTADOR
-   Guarde o ficheiro recebido (Fichas_....fichas.json) e abra Telemóvel → Fichas recebidas do telemóvel →
+   Guarde o ficheiro recebido (Fichas_....fichas.txt) e abra Telemóvel → Fichas recebidas do telemóvel →
    "Importar ficheiro do telemóvel". Confira cada ficha e carregue em "Aprovar: passar a sócio" (ou "Rejeitar").
 
 TELEMÓVEL PERDIDO: Telemóvel → Telemóveis autorizados → selecione-o → "Retirar autorização".

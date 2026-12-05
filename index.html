@@ -129,6 +129,10 @@
       <input id="f_nome" autocapitalize="words" maxlength="100" required>
       <div class="msg-erro" data-para="f_nome"></div>
 
+      <label for="f_numero">Número de sócio <span class="opc">(se já tiver)</span></label>
+      <input id="f_numero" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="ex.: 125">
+      <div class="msg-erro" data-para="f_numero"></div>
+
       <label for="f_telefone">Telemóvel <span class="opc">(opcional)</span></label>
       <input id="f_telefone" type="tel" inputmode="tel" maxlength="20" placeholder="912 345 678">
       <div class="msg-erro" data-para="f_telefone"></div>
@@ -363,7 +367,7 @@ function desenharLista() {
     const info = document.createElement("div"); info.className = "info";
     const nome = document.createElement("div"); nome.className = "nome"; nome.textContent = f.nome;
     const det = document.createElement("div"); det.className = "det";
-    det.textContent = [f.telefone, f.localidade, new Date(f.criada).toLocaleDateString("pt-PT")].filter(Boolean).join(" · ");
+    det.textContent = [f.numero ? "N.º " + f.numero : "", f.telefone, f.localidade, new Date(f.criada).toLocaleDateString("pt-PT")].filter(Boolean).join(" · ");
     info.append(nome, det);
     const b = document.createElement("button"); b.type = "button"; b.textContent = "Abrir";
     b.onclick = () => abrirFicha(f.id);
@@ -396,6 +400,7 @@ function abrirFicha(id) {
   emEdicao = f ? f.id : null;
   $("tituloFicha").textContent = f ? "Ficha de " + f.nome : "Nova ficha";
   $("f_nome").value = f ? f.nome : "";
+  $("f_numero").value = f && f.numero ? f.numero : "";
   $("f_telefone").value = f ? f.telefone : "";
   $("f_email").value = f ? f.email : "";
   $("f_rua").value = f ? f.rua : "";
@@ -444,6 +449,11 @@ function validar() {
   let ok = true;
   const nome = $("f_nome").value.trim().replace(/\s+/g, " ");
   if (nome.length < 3 || !nome.includes(" ")) { erro("f_nome", "Escreva o nome completo (nome e apelido)."); ok = false; }
+  const num = $("f_numero").value.trim();
+  if (num && !/^[1-9]\d{0,5}$/.test(num)) { erro("f_numero", "O número de sócio só pode ter algarismos (ex.: 125)."); ok = false; }
+  else if (num && fichas.some(x => x.id !== emEdicao && String(x.numero || "") === num)) {
+    erro("f_numero", "Já há outra ficha neste telemóvel com o número " + num + "."); ok = false;
+  }
   const tel = $("f_telefone").value.trim();
   if (tel) {
     const d = tel.replace(/[\s.-]/g, "");
@@ -473,6 +483,7 @@ $("form").onsubmit = e => {
     criada: antiga ? antiga.criada : agoraISO(),
     alterada: agoraISO(),
     nome: $("f_nome").value.trim().replace(/\s+/g, " "),
+    numero: $("f_numero").value.trim() ? Number($("f_numero").value.trim()) : 0,
     telefone: $("f_telefone").value.trim(),
     email: $("f_email").value.trim(),
     rua: $("f_rua").value.trim(),
@@ -518,40 +529,56 @@ async function criarFicheiro(lista) {
   const envelope = { formato: "GS-FICHAS", versao: 1, telemovel: cfg.id, iv: bytesParaB64(iv), dados: bytesParaB64(cifrado) };
   const d = new Date(), p = n => String(n).padStart(2, "0");
   const quem = (cfg.c || "telemovel").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
-  const nome = `Fichas_${quem}_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.fichas.json`;
-  return new File([JSON.stringify(envelope)], nome, { type: "application/json" });
+  // .txt: é um dos tipos que o Android e o iPhone deixam partilhar (com .json o Android recusa). O conteúdo continua cifrado.
+  const nome = `Fichas_${quem}_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.fichas.txt`;
+  return new File([JSON.stringify(envelope)], nome, { type: "text/plain" });
+}
+
+// O ficheiro é preparado ao abrir o ecrã de envio: o telemóvel só deixa partilhar no próprio toque do botão,
+// sem esperas pelo meio (senão dá "permissão negada").
+let ficheiroPronto = null;
+async function prepararEnvio() {
+  ficheiroPronto = null;
+  $("btnPartilhar").disabled = $("btnDescarregar").disabled = true;
+  $("erroEnviar").textContent = "";
+  try {
+    ficheiroPronto = await criarFicheiro(fichas.filter(f => enviadasIds.includes(f.id)));
+    $("btnPartilhar").hidden = !(navigator.canShare && navigator.canShare({ files: [ficheiroPronto] }));
+  } catch (e) {
+    $("erroEnviar").textContent = "Não foi possível preparar o ficheiro: " + (e && e.message ? e.message : e);
+  }
+  $("btnPartilhar").disabled = $("btnDescarregar").disabled = !ficheiroPronto;
 }
 
 $("btnEnviar").onclick = () => {
   if (!fichas.length) return;
   enviadasIds = fichas.map(f => f.id);
   $("qtdEnviar").textContent = fichas.length;
-  $("erroEnviar").textContent = "";
   $("caixaConfirmar").hidden = true;
-  $("btnPartilhar").hidden = !(navigator.canShare);
   mostrar("ecraEnviar");
+  prepararEnvio();
 };
 
-$("btnPartilhar").onclick = async () => {
+$("btnPartilhar").onclick = () => {
   $("erroEnviar").textContent = "";
+  if (!ficheiroPronto) return;
+  const n = fichas.filter(f => enviadasIds.includes(f.id)).length;
+  let pedido;
   try {
-    const lista = fichas.filter(f => enviadasIds.includes(f.id));
-    const ficheiro = await criarFicheiro(lista);
-    if (!navigator.canShare || !navigator.canShare({ files: [ficheiro] })) {
-      $("erroEnviar").textContent = "Este telemóvel não deixa partilhar ficheiros. Use “Guardar o ficheiro no telemóvel”."; return;
-    }
-    await navigator.share({ files: [ficheiro], title: "Fichas de sócios", text: `${lista.length} ficha(s) de sócio — ${cfg.b}` });
-    depoisDeEnviar();
-  } catch (e) {
+    pedido = navigator.share({ files: [ficheiroPronto], title: "Fichas de sócios", text: `${n} ficha(s) de sócio — ${cfg.b}` });
+  } catch (e) { pedido = Promise.reject(e); }
+  pedido.then(depoisDeEnviar).catch(e => {
     if (e && e.name === "AbortError") return;
-    $("erroEnviar").textContent = "Não foi possível enviar: " + (e && e.message ? e.message : e);
-  }
+    $("erroEnviar").textContent = "Não foi possível enviar (" + (e && e.message ? e.message : e) + "). " +
+                                  "Use “Guardar o ficheiro no telemóvel” e envie-o a partir da pasta Transferências.";
+  });
 };
 
-$("btnDescarregar").onclick = async () => {
+$("btnDescarregar").onclick = () => {
   $("erroEnviar").textContent = "";
   try {
-    const ficheiro = await criarFicheiro(fichas.filter(f => enviadasIds.includes(f.id)));
+    const ficheiro = ficheiroPronto;
+    if (!ficheiro) return;
     const url = URL.createObjectURL(ficheiro);
     const a = document.createElement("a"); a.href = url; a.download = ficheiro.name;
     document.body.append(a); a.click(); a.remove();
@@ -602,9 +629,9 @@ function iniciar() {
   if (ultimo && ultimo.ids && ultimo.ids.some(id => fichas.some(f => f.id === id))) {
     enviadasIds = ultimo.ids;
     $("qtdEnviar").textContent = fichas.filter(f => enviadasIds.includes(f.id)).length;
-    $("btnPartilhar").hidden = !(navigator.canShare);
     $("caixaConfirmar").hidden = false;
     mostrar("ecraEnviar");
+    prepararEnvio();
   }
 }
 
