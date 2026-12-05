@@ -125,13 +125,13 @@
   <section class="ecra" id="ecraFicha">
     <form id="form" class="cartao" novalidate autocomplete="off">
       <h2 id="tituloFicha">Nova ficha</h2>
-      <label for="f_nome">Nome completo</label>
-      <input id="f_nome" autocapitalize="words" maxlength="100" required>
-      <div class="msg-erro" data-para="f_nome"></div>
-
       <label for="f_numero">Número de sócio <span class="opc">(se já tiver)</span></label>
       <input id="f_numero" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="ex.: 125">
       <div class="msg-erro" data-para="f_numero"></div>
+
+      <label for="f_nome">Nome completo</label>
+      <input id="f_nome" autocapitalize="words" maxlength="100" required>
+      <div class="msg-erro" data-para="f_nome"></div>
 
       <label for="f_telefone">Telemóvel <span class="opc">(opcional)</span></label>
       <input id="f_telefone" type="tel" inputmode="tel" maxlength="20" placeholder="912 345 678">
@@ -415,7 +415,7 @@ function abrirFicha(id) {
   $("f_nasc").max = hojeISO();
   mostrarFoto();
   mostrar("ecraFicha");
-  if (!f) setTimeout(() => $("f_nome").focus(), 50);
+  if (!f) setTimeout(() => $("f_numero").focus(), 50);
 }
 $("btnNova").onclick = () => abrirFicha(null);
 
