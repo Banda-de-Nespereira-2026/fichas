@@ -1,0 +1,40 @@
+FICHAS DE SÓCIOS — aplicação do telemóvel
+==========================================
+
+Serve para preencher fichas de sócio na rua, no telemóvel (Android ou iPhone), mesmo sem Internet.
+As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifrado) que só o programa abre.
+
+1) PÔR A APLICAÇÃO NA INTERNET (uma só vez)
+   A aplicação tem de estar num endereço https:// para os telemóveis a poderem instalar.
+   Pode ser publicada de graça no GitHub Pages:
+     a) Crie uma conta em https://github.com (gratuita).
+     b) Crie um repositório público (por exemplo "fichas") e carregue para lá TODOS os ficheiros desta pasta
+        (index.html, sw.js, manifest.webmanifest, jsQR.js, icone-192.png, icone-512.png).
+     c) No repositório: Settings → Pages → "Deploy from a branch" → main → / (root) → Save.
+     d) Passados uns minutos, a aplicação fica em https://O-SEU-NOME.github.io/fichas/
+   Os ficheiros da aplicação NÃO têm dados de sócios nem chaves: podem ser públicos.
+
+2) NO PROGRAMA (computador)
+   Telemóvel → Telemóveis autorizados:
+     - escreva o endereço da aplicação e carregue em "Gravar endereço";
+     - "Autorizar um telemóvel novo..." → escolha de quem é → aparece um código QR.
+
+3) NO TELEMÓVEL
+   Android: aponte a câmara ao código QR → abre a aplicação já ligada → menu ⋮ → "Instalar aplicação".
+   iPhone: abra o endereço no Safari → Partilhar → "Adicionar ao ecrã principal" → abra a aplicação
+           pelo ícone → "Ler o código QR".
+
+4) NA RUA
+   "Nova ficha de sócio" → preencher → "Guardar ficha". Não precisa de Internet.
+   Para enviar: "Enviar as fichas para o programa" → "Enviar o ficheiro" → WhatsApp ou e-mail.
+   Depois de o ficheiro chegar, carregue em "Sim, apagar as fichas enviadas".
+
+5) NO COMPUTADOR
+   Guarde o ficheiro recebido (Fichas_....fichas.json) e abra Telemóvel → Fichas recebidas do telemóvel →
+   "Importar ficheiro do telemóvel". Confira cada ficha e carregue em "Aprovar: passar a sócio" (ou "Rejeitar").
+
+TELEMÓVEL PERDIDO: Telemóvel → Telemóveis autorizados → selecione-o → "Retirar autorização".
+Os ficheiros desse telemóvel deixam de ser aceites.
+
+ATUALIZAR A APLICAÇÃO: depois de mudar algum ficheiro, aumente a VERSAO no início do sw.js
+(por exemplo fichas-socios-v2) e carregue os ficheiros de novo.
