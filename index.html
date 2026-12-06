@@ -171,7 +171,12 @@
     <button class="grande secundario" id="btnEnviar" style="margin-top:14px">📤 Enviar para o programa</button>
     <p class="nota">As fichas e as cotas recebidas ficam guardadas neste telemóvel, mesmo sem Internet, até serem enviadas.
       Seguem num ficheiro protegido que só o programa da banda consegue abrir.</p>
-    <button class="grande perigo" id="btnDesligar" style="margin-top:24px">Desligar este telemóvel do programa</button>
+    <details style="margin-top:40px;font-size:13px;color:#888">
+      <summary style="cursor:pointer;list-style:none;text-align:center">⋯ opções avançadas</summary>
+      <p class="nota">Só para quando este telemóvel deixar de ser usado para a banda. Apaga a ligação ao programa e tudo o que
+        está guardado neste telemóvel. Depois é preciso um código QR novo, feito no computador.</p>
+      <button class="perigo" id="btnDesligar" style="font-size:14px;padding:8px 12px;border-radius:10px;display:block;margin:6px auto 0">Desligar este telemóvel do programa</button>
+    </details>
   </section>
 
   <!-- ===================== Registar cota recebida ===================== -->
@@ -427,8 +432,12 @@ $("btnPararCamara").onclick = pararCamara;
 
 $("btnDesligar").onclick = () => {
   const n = fichas.length + pagamentos.length;
-  const texto = n ? `Atenção: há ${resumoEnvio(fichas.length, pagamentos.length)} por enviar, que serão APAGADAS.\n\nDesligar este telemóvel e apagar tudo?` : "Desligar este telemóvel do programa?";
-  if (!confirm(texto)) return;
+  const texto = (n ? `Atenção: há ${resumoEnvio(fichas.length, pagamentos.length)} por enviar, que serão APAGADAS.\n\n` : "") +
+    "Desligar este telemóvel do programa apaga tudo o que está guardado nele. Para voltar a usá-lo é preciso um código QR novo.\n\n" +
+    "Para confirmar, escreva DESLIGAR:";
+  const resposta = prompt(texto, "");
+  if (resposta === null) return;
+  if (resposta.trim().toUpperCase() !== "DESLIGAR") { alert("Não escreveu DESLIGAR. O telemóvel continua ligado."); return; }
   [CHAVE_CFG, CHAVE_FICHAS, CHAVE_ENVIO, CHAVE_LISTA, CHAVE_PAG].forEach(k => localStorage.removeItem(k));
   cfg = null; fichas = []; pagamentos = []; listaCotas = null; iniciar();
 };
