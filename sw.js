@@ -1,6 +1,9 @@
 // Guarda a aplicação no telemóvel para funcionar sem Internet.
 // Ao mudar algum ficheiro da aplicação, aumente a VERSAO para os telemóveis receberem a versão nova.
-const VERSAO = "fichas-socios-v10";
+const VERSAO = "fichas-socios-v11";
+// Ficheiro partilhado para a aplicação (por exemplo, o anexo de um e-mail no Gmail → Partilhar → Fichas de Sócios).
+// Fica guardado aqui só até a página o abrir.
+const PARTILHA = "fichas-socios-partilha";
 const FICHEIROS = ["./", "index.html", "jsQR.js", "manifest.webmanifest", "icone-192.png", "icone-512.png"];
 
 self.addEventListener("install", e => {
@@ -11,12 +14,29 @@ self.addEventListener("install", e => {
 
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
-    .then(nomes => Promise.all(nomes.filter(n => n !== VERSAO).map(n => caches.delete(n))))
+    .then(nomes => Promise.all(nomes.filter(n => n !== VERSAO && n !== PARTILHA).map(n => caches.delete(n))))
     .then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
+  const url = new URL(e.request.url);
+  // Partilha do Android (manifest.webmanifest → share_target): guarda o ficheiro e abre a aplicação para o importar.
+  if (e.request.method === "POST" && url.origin === location.origin && url.pathname.endsWith("/partilha")) {
+    e.respondWith((async () => {
+      let destino = "./index.html?partilha=1";
+      try {
+        const dados = await e.request.formData();
+        const ficheiro = dados.getAll("ficheiro").find(f => f && typeof f !== "string");
+        const cache = await caches.open(PARTILHA);
+        if (ficheiro && ficheiro.size <= 5 * 1024 * 1024) {
+          await cache.put("ficheiro", new Response(ficheiro, { headers: { "X-Nome": encodeURIComponent(ficheiro.name || "") } }));
+        } else destino = "./index.html?partilha=" + (ficheiro ? "grande" : "vazia");
+      } catch { destino = "./index.html?partilha=erro"; }
+      return Response.redirect(destino, 303);
+    })());
+    return;
+  }
+  if (e.request.method !== "GET" || url.origin !== location.origin) return;
   // A página: primeiro a da Internet (versão mais recente), se responder em 4 segundos; senão a guardada.
   if (e.request.mode === "navigate") {
     e.respondWith(caches.open(VERSAO).then(async cache => {

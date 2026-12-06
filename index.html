@@ -160,7 +160,8 @@
       <div class="cartao" id="semLista">
         <h2>Cotas para cobrar</h2>
         <p>Ainda não tem a lista de cotas. Peça-a ao responsável do programa: chega-lhe um ficheiro “Lista_cotas_...”.</p>
-        <p class="nota">Guarde o ficheiro no telemóvel e abra-o aqui.</p>
+        <p class="nota">Guarde o ficheiro no telemóvel e abra-o aqui. Em Android, com a aplicação instalada, é mais simples:
+           no e-mail (ou no WhatsApp), toque no anexo → Partilhar → “Fichas de Sócios”.</p>
       </div>
       <div id="comLista" hidden>
         <div class="cartao">
@@ -654,7 +655,11 @@ $("ficheiroLista").onchange = async e => {
   e.target.value = "";
   $("erroLista").textContent = "";
   if (!ficheiro) return;
-  try {
+  try { await importarLista(ficheiro); } catch (err) { $("erroLista").textContent = err.message; }
+};
+// Abre a lista de cotas (ficheiro escolhido, ou partilhado de outra aplicação). Dá erro com a explicação, se não servir.
+async function importarLista(ficheiro) {
+  {
     if (ficheiro.size > 5 * 1024 * 1024) throw new Error("Este ficheiro não é uma lista de cotas.");
     let env;
     try { env = JSON.parse(await ficheiro.text()); } catch { throw new Error("Este ficheiro não é uma lista de cotas."); }
@@ -689,9 +694,33 @@ $("ficheiroLista").onchange = async e => {
     const email = emailValido(l.emailBanda);
     if (email && email !== cfg.e) { cfg.e = email; guardar(CHAVE_CFG, cfg); }
     aviso(`Lista recebida: ${nova.cotas.length} cota(s) para cobrar` + (nova.socios.length ? ` e ${nova.socios.length} sócio(s) para corrigir os dados.` : "."));
-    desenharCotas();
+    desenharCotas(); desenharCorrigir();
+    return true;
+  }
+}
+
+// Ficheiro partilhado para a aplicação (Android: no Gmail, no anexo → Partilhar → Fichas de Sócios).
+// O service worker guardou-o e abriu a aplicação com ?partilha=...
+async function abrirPartilhado() {
+  const estado = new URLSearchParams(location.search).get("partilha");
+  if (!estado) return;
+  history.replaceState(null, "", location.pathname);   // um recarregar da página não volta a importar
+  mostrarSeparador("cotas"); verVista("cotas");
+  $("erroLista").textContent = "";
+  if (estado !== "1") {
+    $("erroLista").textContent = estado === "grande" ? "O ficheiro partilhado é demasiado grande para ser uma lista de cotas."
+                                                     : "Não chegou nenhum ficheiro. No e-mail, partilhe o anexo (o ficheiro Lista_cotas_...).";
+    return;
+  }
+  try {
+    const cache = await caches.open("fichas-socios-partilha");
+    const r = await cache.match("ficheiro");
+    await cache.delete("ficheiro");
+    if (!r) return;   // já foi importado
+    const nome = decodeURIComponent(r.headers.get("X-Nome") || "") || "ficheiro";
+    await importarLista(new File([await r.blob()], nome, { type: "text/plain" }));
   } catch (err) { $("erroLista").textContent = err.message; }
-};
+}
 
 // ------------------------------------------------------------------ ficha
 const campos = ["nome", "telefone", "email", "rua", "localidade", "cp", "loccp", "nasc", "tipo"];
@@ -1196,6 +1225,7 @@ function iniciar() {
   mostrarSeparador(sep);
   desenharCotas();
   desenharHistorico();
+  abrirPartilhado();
   const ultimo = ler(CHAVE_ENVIO, null);
   if (ultimo && ((ultimo.ids || []).some(id => fichas.some(f => f.id === id)) || (ultimo.pags || []).some(id => pagamentos.some(p => p.id === id)) ||
                  (ultimo.corr || []).some(id => correcoes.some(c => c.id === id)))) {

@@ -38,6 +38,10 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    protegido (Lista_cotas_....txt) com as cotas em dívida dos sócios desse cobrador e pergunta se o envia
    ao cobrador por WhatsApp ou por e-mail.
    No telemóvel do cobrador: separador "Cotas" → "Abrir a lista de cotas recebida" → escolher o ficheiro.
+   Em Android, com a aplicação instalada, é mais simples: no e-mail (Gmail) ou no WhatsApp, no anexo → Partilhar →
+   "Fichas de Sócios". A aplicação abre e importa a lista logo. (No iPhone não dá: guarde o anexo em Ficheiros e use o botão.)
+   Os telemóveis onde a aplicação já estava instalada podem demorar até um dia a mostrar "Fichas de Sócios" no Partilhar;
+   para ser logo, envie primeiro tudo o que estiver por enviar e só depois desinstale a aplicação e volte a instalá-la.
    Ao receber uma cota: "Recebi" → forma de pagamento → Confirmar. Funciona sem Internet.
    A cota sai da lista das cotas para cobrar e passa para "Ver as cotas já cobradas", onde cada uma aparece
    marcada "Por enviar" (ainda só no telemóvel; pode ser anulada) ou "Enviada ao programa" (com a data do envio).
