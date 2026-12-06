@@ -55,10 +55,11 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    tem o botão "Enviar por e-mail para a banda". Abre o e-mail com o ficheiro anexado e deixa o endereço da banda copiado:
    no campo "Para", tocar e manter o dedo → "Colar". O endereço chega ao telemóvel no código QR e em cada lista de cotas.
 
-7) CORRIGIR OS DADOS DOS SÓCIOS
-   No programa, ao enviar a lista de cotas a um cobrador, aparece a lista dos sócios desse cobrador: os que têm dados
-   em falta (morada, telefone, e-mail, data de nascimento...) já vêm marcados. Marque os que o cobrador deve confirmar.
-   No telemóvel: Cotas → "Corrigir dados dos sócios" → "Corrigir" → emendar os dados com o sócio → "Guardar correção".
+7) ATUALIZAR AS FICHAS DOS SÓCIOS
+   No programa: Telemóvel → "Enviar sócios para atualizar as fichas..." → escolher o cobrador → aparecem os sócios dele,
+   todos marcados (desmarque os que não quiser). Segue no mesmo ficheiro a lista das cotas em dívida.
+   (Também em "Enviar lista de cotas a um cobrador" se pode escolher sócios; aí só vêm marcados os que têm dados em falta.)
+   No telemóvel: separador Fichas (ou Cotas) → "Atualizar fichas dos sócios" → "Corrigir" → emendar os dados com o sócio → "Guardar correção".
    As correções seguem no mesmo ficheiro, com "Enviar para o programa" (só vão os campos que mudaram).
    No programa: Telemóvel → Correções de dados recebidas → para cada sócio vê o valor atual e o valor novo →
    "Aprovar correção" (o sócio é atualizado) ou "Rejeitar".

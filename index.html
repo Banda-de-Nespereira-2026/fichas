@@ -149,6 +149,7 @@
 
     <div id="painelFichas">
       <button class="grande primario" id="btnNova">＋ Nova ficha de sócio</button>
+      <button class="grande secundario" id="btnAtualizarFichas" hidden>✏ Atualizar fichas dos sócios</button>
       <div class="cartao">
         <h2>Fichas por enviar</h2>
         <ul class="fichas" id="lista"></ul>
@@ -174,7 +175,7 @@
         <p class="vazio" id="cotasVazia" hidden>Não há cotas por cobrar.</p>
       </div>
       <button class="grande secundario" id="btnVerCobradas">✔ Ver as cotas já cobradas</button>
-      <button class="grande secundario" id="btnVerCorrigir" hidden>✏ Corrigir dados dos sócios</button>
+      <button class="grande secundario" id="btnVerCorrigir" hidden>✏ Atualizar fichas dos sócios</button>
       <button class="grande secundario" id="btnAbrirLista">📂 Abrir a lista de cotas recebida</button>
       <input id="ficheiroLista" type="file" accept=".txt,text/plain,application/json" hidden>
       <div class="msg-erro" id="erroLista"></div>
@@ -196,14 +197,14 @@
     <!-- Sócios que o programa pediu para confirmar ou corrigir os dados. -->
     <div id="painelCorrigir" hidden>
       <div class="cartao">
-        <h2>Corrigir dados dos sócios</h2>
+        <h2>Atualizar fichas dos sócios</h2>
         <p id="resumoCorrigir"></p>
         <p class="nota">Toque em “Corrigir” para ver os dados que o programa tem e emendar o que estiver errado ou em falta.</p>
         <input id="buscaCorrigir" type="search" placeholder="Procurar sócio (nome ou número)" autocomplete="off">
       </div>
       <ul class="socios-cotas" id="listaCorrigir"></ul>
       <p class="vazio" id="corrigirVazia" hidden>Nenhum sócio encontrado.</p>
-      <button class="grande secundario" id="btnVoltarCotas2">← Voltar às cotas para cobrar</button>
+      <button class="grande secundario" id="btnVoltarCotas2">← Voltar</button>
     </div>
 
     <button class="grande secundario" id="btnEnviar" style="margin-top:14px">📤 Enviar para o programa</button>
@@ -550,9 +551,11 @@ function mostrarSeparador(qual) {
 let vistaCotas = "cotas";
 function verVista(v) { vistaCotas = v; mostrarSeparador("cotas"); window.scrollTo(0, 0); }
 $("btnVerCobradas").onclick = () => verVista("cobradas");
-$("btnVerCorrigir").onclick = () => verVista("corrigir");
+let origemCorrigir = "cotas";   // de onde se abriu a lista das fichas para atualizar (para o "Voltar")
+$("btnVerCorrigir").onclick = () => { origemCorrigir = "cotas"; verVista("corrigir"); };
+$("btnAtualizarFichas").onclick = () => { origemCorrigir = "fichas"; verVista("corrigir"); };
 $("btnVoltarCotas").onclick = () => verVista("cotas");
-$("btnVoltarCotas2").onclick = () => verVista("cotas");
+$("btnVoltarCotas2").onclick = () => origemCorrigir === "fichas" ? mostrarSeparador("fichas") : verVista("cotas");
 $("sepFichas").onclick = () => mostrarSeparador("fichas");
 $("sepCotas").onclick = () => mostrarSeparador("cotas");
 
@@ -566,9 +569,11 @@ function desenharCotas() {
   const cobradas = pagamentos.length + ler(CHAVE_HIST, []).reduce((n, h) => n + h.cotas.length, 0);
   $("btnVerCobradas").textContent = `✔ Ver as cotas já cobradas (${cobradas})`;
   $("btnVerCobradas").hidden = cobradas === 0;
-  const sociosCorrigir = listaCotas && Array.isArray(listaCotas.socios) ? listaCotas.socios.length : 0;
-  $("btnVerCorrigir").hidden = sociosCorrigir === 0;
-  $("btnVerCorrigir").textContent = `✏ Corrigir dados dos sócios (${sociosCorrigir})`;
+  // Fichas dos sócios para atualizar: o botão aparece nos dois separadores (Fichas e Cotas).
+  const sociosCorrigir = listaCotas && Array.isArray(listaCotas.socios) ? listaCotas.socios : [];
+  const porConfirmar = sociosCorrigir.filter(s => !s.enviada && !correcaoDe(s.numero)).length;
+  const textoCorrigir = `✏ Atualizar fichas dos sócios (${sociosCorrigir.length}` + (porConfirmar ? `, ${porConfirmar} por confirmar)` : ")");
+  for (const id of ["btnVerCorrigir", "btnAtualizarFichas"]) { $(id).hidden = sociosCorrigir.length === 0; $(id).textContent = textoCorrigir; }
   $("semLista").hidden = !!listaCotas;
   $("comLista").hidden = !listaCotas;
   $("btnAbrirLista").textContent = listaCotas ? "📂 Abrir uma lista de cotas mais recente" : "📂 Abrir a lista de cotas recebida";
@@ -693,7 +698,7 @@ async function importarLista(ficheiro) {
     listaCotas = nova;
     const email = emailValido(l.emailBanda);
     if (email && email !== cfg.e) { cfg.e = email; guardar(CHAVE_CFG, cfg); }
-    aviso(`Lista recebida: ${nova.cotas.length} cota(s) para cobrar` + (nova.socios.length ? ` e ${nova.socios.length} sócio(s) para corrigir os dados.` : "."));
+    aviso(`Lista recebida: ${nova.cotas.length} cota(s) para cobrar` + (nova.socios.length ? ` e ${nova.socios.length} ficha(s) de sócios para atualizar.` : "."));
     desenharCotas(); desenharCorrigir();
     return true;
   }
