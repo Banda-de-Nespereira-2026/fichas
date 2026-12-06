@@ -39,9 +39,11 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    ao cobrador por WhatsApp ou por e-mail.
    No telemóvel do cobrador: separador "Cotas" → "Abrir a lista de cotas recebida" → escolher o ficheiro.
    Ao receber uma cota: "Recebi" → forma de pagamento → Confirmar. Funciona sem Internet.
+   A cota sai da lista das cotas para cobrar e passa para "Ver as cotas já cobradas", onde cada uma aparece
+   marcada "Por enviar" (ainda só no telemóvel; pode ser anulada) ou "Enviada ao programa" (com a data do envio).
    Para enviar: "Enviar para o programa" (segue no mesmo ficheiro que as fichas). O ecrã mostra a lista das cotas e os totais,
    e essa lista segue também como texto junto com o ficheiro (na mensagem do WhatsApp ou no e-mail).
-   Depois de enviar, a lista fica guardada no telemóvel em Cotas → "Cotas já enviadas ao programa" (últimos 30 envios).
+   Depois de enviar, as cotas ficam no telemóvel em Cotas → "Ver as cotas já cobradas", marcadas "Enviada" (últimos 30 envios).
    No programa: Telemóvel → Cotas recebidas pelos cobradores → "Importar ficheiro do telemóvel" → confirmar os
    pagamentos. As linhas a vermelho têm avisos (valor diferente, cota já paga, sócio de outro cobrador...).
 

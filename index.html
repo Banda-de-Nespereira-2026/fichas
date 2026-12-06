@@ -93,6 +93,10 @@
   @media (prefers-color-scheme: dark) { .sc-cota button.recebi { background: #2d6aa3; } }
   .sc-cota button.anular { background: transparent; color: var(--cinza); border: 1px solid var(--linha); }
   .sc-cota.recebida .ano, .sc-cota.recebida .valor { color: var(--verde); }
+  .estado { display: inline-block; font-size: 13px; font-weight: 600; border-radius: 8px; padding: 2px 8px; margin-top: 6px; }
+  .estado.por-enviar { background: #fff3cd; color: #7a5b00; }
+  .estado.enviada { background: #dff3e4; color: #1e6b34; }
+  @media (prefers-color-scheme: dark) { .estado.por-enviar { background: #4a3d10; color: #ffe08a; } .estado.enviada { background: #1d3f27; color: #9fe0b0; } }
   .fundo-modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 30; display: flex; align-items: flex-end; justify-content: center; padding: 16px; }
   .fundo-modal[hidden] { display: none; }
   .modal { width: 100%; max-width: 520px; margin: 0 0 env(safe-area-inset-bottom); max-height: 90vh; overflow: auto; }
@@ -167,13 +171,23 @@
         <ul class="socios-cotas" id="listaCotas"></ul>
         <p class="vazio" id="cotasVazia" hidden>Não há cotas por cobrar.</p>
       </div>
+      <button class="grande secundario" id="btnVerCobradas">✔ Ver as cotas já cobradas</button>
       <button class="grande secundario" id="btnAbrirLista">📂 Abrir a lista de cotas recebida</button>
       <input id="ficheiroLista" type="file" accept=".txt,text/plain,application/json" hidden>
       <div class="msg-erro" id="erroLista"></div>
-      <details class="cartao" id="caixaHistorico" hidden style="margin-top:14px">
-        <summary style="cursor:pointer;font-weight:600">🧾 Cotas já enviadas ao programa</summary>
-        <div id="listaHistorico"></div>
-      </details>
+    </div>
+
+    <!-- Cotas já cobradas: as que ainda estão no telemóvel (por enviar) e as que já foram enviadas ao programa. -->
+    <div id="painelCobradas" hidden>
+      <div class="cartao">
+        <h2>Cotas já cobradas</h2>
+        <p id="resumoCobradas"></p>
+        <p class="nota"><span class="estado por-enviar">⏳ Por enviar</span> ainda está só neste telemóvel ·
+          <span class="estado enviada">📤 Enviada</span> já foi enviada ao programa.</p>
+      </div>
+      <ul class="socios-cotas" id="listaCobradas"></ul>
+      <p class="vazio" id="cobradasVazia" hidden>Ainda não cobrou nenhuma cota.</p>
+      <button class="grande secundario" id="btnVoltarCotas">← Voltar às cotas para cobrar</button>
     </div>
 
     <button class="grande secundario" id="btnEnviar" style="margin-top:14px">📤 Enviar para o programa</button>
@@ -495,10 +509,15 @@ function mostrarSeparador(qual) {
   $("sepFichas").classList.toggle("ativo", qual === "fichas");
   $("sepCotas").classList.toggle("ativo", qual === "cotas");
   $("painelFichas").hidden = qual !== "fichas";
-  $("painelCotas").hidden = qual !== "cotas";
+  if (qual !== "cotas") verCobradas = false;
+  $("painelCotas").hidden = qual !== "cotas" || verCobradas;
+  $("painelCobradas").hidden = qual !== "cotas" || !verCobradas;
   try { sessionStorage.setItem("gsf_separador", qual); } catch { }
-  if (qual === "cotas") desenharCotas();
+  if (qual === "cotas") { desenharCotas(); desenharCobradas(); }
 }
+let verCobradas = false;
+$("btnVerCobradas").onclick = () => { verCobradas = true; mostrarSeparador("cotas"); window.scrollTo(0, 0); };
+$("btnVoltarCotas").onclick = () => { verCobradas = false; mostrarSeparador("cotas"); window.scrollTo(0, 0); };
 $("sepFichas").onclick = () => mostrarSeparador("fichas");
 $("sepCotas").onclick = () => mostrarSeparador("cotas");
 
@@ -508,6 +527,10 @@ function porCobrar() { return listaCotas ? listaCotas.cotas.filter(c => !pagDe(c
 
 function desenharCotas() {
   $("contadorCotas").textContent = porCobrar().length;
+  desenharCobradas();
+  const cobradas = pagamentos.length + ler(CHAVE_HIST, []).reduce((n, h) => n + h.cotas.length, 0);
+  $("btnVerCobradas").textContent = `✔ Ver as cotas já cobradas (${cobradas})`;
+  $("btnVerCobradas").hidden = cobradas === 0;
   $("semLista").hidden = !!listaCotas;
   $("comLista").hidden = !listaCotas;
   $("btnAbrirLista").textContent = listaCotas ? "📂 Abrir uma lista de cotas mais recente" : "📂 Abrir a lista de cotas recebida";
@@ -518,8 +541,9 @@ function desenharCotas() {
   $("dataLista").textContent = "Lista de " + new Date(listaCotas.criada).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) +
                                (listaCotas.cobrador ? " · " + listaCotas.cobrador : "");
   const busca = $("buscaCotas").value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  // Só as cotas por cobrar: as que já recebeu passam para "Ver as cotas já cobradas".
   const socios = new Map();
-  for (const c of listaCotas.cotas) {
+  for (const c of falta) {
     if (!socios.has(c.numero)) socios.set(c.numero, { ...c, cotas: [] });
     socios.get(c.numero).cotas.push(c);
   }
@@ -539,14 +563,11 @@ function desenharCotas() {
     }
     li.append(nome, det);
     for (const c of s.cotas) {
-      const p = pagDe(c.numero, c.ano);
-      const linha = document.createElement("div"); linha.className = "sc-cota" + (p ? " recebida" : "");
-      const ano = document.createElement("span"); ano.className = "ano";
-      ano.textContent = p ? `Cota ${c.ano} ✔ ${p.metodo}, ${p.data}` : `Cota ${c.ano}`;
+      const linha = document.createElement("div"); linha.className = "sc-cota";
+      const ano = document.createElement("span"); ano.className = "ano"; ano.textContent = `Cota ${c.ano}`;
       const valor = document.createElement("span"); valor.className = "valor"; valor.textContent = euros(c.valor);
       const b = document.createElement("button"); b.type = "button";
-      if (p) { b.className = "anular"; b.textContent = "Anular"; b.onclick = () => anularRecebido(p); }
-      else { b.className = "recebi"; b.textContent = "Recebi"; b.onclick = () => abrirRecebi(s, c); }
+      b.className = "recebi"; b.textContent = "Recebi"; b.onclick = () => abrirRecebi(s, c);
       linha.append(ano, valor, b); li.append(linha);
     }
     ul.append(li);
@@ -835,24 +856,40 @@ $("btnCopiarLista").onclick = async () => {
   try { await navigator.clipboard.writeText(texto); aviso("Lista copiada. Pode colá-la numa mensagem."); }
   catch { prompt("Copie a lista:", texto); }
 };
-function desenharHistorico() {
+// Cotas já cobradas: primeiro as que ainda estão no telemóvel (por enviar, podem ser anuladas),
+// depois as que já foram enviadas ao programa (dos últimos 30 envios), das mais recentes para as mais antigas.
+function desenharCobradas() {
   const hist = ler(CHAVE_HIST, []);
-  $("caixaHistorico").hidden = hist.length === 0;
-  const div = $("listaHistorico"); div.innerHTML = "";
-  hist.slice().reverse().forEach(h => {
-    const bloco = document.createElement("div"); bloco.className = "hist-envio";
-    const t = document.createElement("p"); t.style.margin = "0 0 4px"; t.style.fontWeight = "600";
-    t.textContent = new Date(h.quando).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) + " — " + textoTotais(h.cotas);
-    const ul = document.createElement("ul"); ul.className = "lista-envio";
-    h.cotas.forEach(p => {
-      const li = document.createElement("li");
-      const a = document.createElement("span"); a.textContent = `Nº ${p.numero} ${p.nome || ""} · ${p.ano} · ${p.metodo}`;
-      const b = document.createElement("span"); b.textContent = euros(p.valor);
-      li.append(a, b); ul.append(li);
-    });
-    bloco.append(t, ul); div.append(bloco);
-  });
+  const porEnviar = pagamentos.slice().sort((a, b) => String(b.registado).localeCompare(String(a.registado)));
+  const enviadas = [];
+  hist.slice().reverse().forEach(h => h.cotas.forEach(p => enviadas.push({ ...p, enviada: h.quando })));
+  const ul = $("listaCobradas"); ul.innerHTML = "";
+  const quando = iso => new Date(iso).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" });
+  const item = (p, enviadaEm) => {
+    const li = document.createElement("li");
+    const nome = document.createElement("div"); nome.className = "sc-nome"; nome.textContent = `N.º ${p.numero} · ${p.nome || ""}`;
+    const linha = document.createElement("div"); linha.className = "sc-cota recebida";
+    const ano = document.createElement("span"); ano.className = "ano"; ano.textContent = `Cota ${p.ano} ✔ ${p.metodo}, ${p.data}`;
+    const valor = document.createElement("span"); valor.className = "valor"; valor.textContent = euros(p.valor);
+    linha.append(ano, valor);
+    if (!enviadaEm) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "anular"; b.textContent = "Anular";
+      b.onclick = () => anularRecebido(p); linha.append(b);
+    }
+    const estado = document.createElement("span");
+    estado.className = "estado " + (enviadaEm ? "enviada" : "por-enviar");
+    estado.textContent = enviadaEm ? `📤 Enviada ao programa em ${quando(enviadaEm)}` : "⏳ Por enviar ao programa";
+    li.append(nome, linha, estado); ul.append(li);
+  };
+  porEnviar.forEach(p => item(p, null));
+  enviadas.forEach(p => item(p, p.enviada));
+  $("cobradasVazia").hidden = porEnviar.length + enviadas.length > 0;
+  const partes = [];
+  if (porEnviar.length) partes.push(`Por enviar: ${porEnviar.length}, ${euros(totaisCotas(porEnviar).total)}.`);
+  if (enviadas.length) partes.push(`Já enviadas: ${enviadas.length}, ${euros(totaisCotas(enviadas).total)}.`);
+  $("resumoCobradas").textContent = partes.join(" ");
 }
+function desenharHistorico() { desenharCobradas(); }
 
 function quantosAEnviar() {
   return resumoEnvio(fichas.filter(f => enviadasIds.includes(f.id)).length, pagamentos.filter(p => enviadosPag.includes(p.id)).length);
