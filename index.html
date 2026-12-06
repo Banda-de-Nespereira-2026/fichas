@@ -60,6 +60,10 @@
   .foto .botoes { flex: 1; }
   .foto .botoes button { width: 100%; padding: 10px; border-radius: 10px; border: 0; font-size: 15px; margin-bottom: 6px; }
   ul.fichas { list-style: none; padding: 0; margin: 0; }
+  ul.lista-envio { list-style: none; padding: 0; margin: 0; font-size: 15px; }
+  ul.lista-envio li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #e6e9ef; }
+  ul.lista-envio li span:last-child { white-space: nowrap; font-weight: 600; }
+  .hist-envio { border-top: 1px solid #e6e9ef; margin-top: 10px; padding-top: 8px; }
   ul.fichas li { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--linha); }
   ul.fichas li:first-child { border-top: 0; }
   ul.fichas .nome { font-weight: 600; }
@@ -166,6 +170,10 @@
       <button class="grande secundario" id="btnAbrirLista">📂 Abrir a lista de cotas recebida</button>
       <input id="ficheiroLista" type="file" accept=".txt,text/plain,application/json" hidden>
       <div class="msg-erro" id="erroLista"></div>
+      <details class="cartao" id="caixaHistorico" hidden style="margin-top:14px">
+        <summary style="cursor:pointer;font-weight:600">🧾 Cotas já enviadas ao programa</summary>
+        <div id="listaHistorico"></div>
+      </details>
     </div>
 
     <button class="grande secundario" id="btnEnviar" style="margin-top:14px">📤 Enviar para o programa</button>
@@ -269,6 +277,13 @@
       <p><b id="qtdEnviar"></b></p>
       <p>O telemóvel cria um ficheiro protegido com as fichas e as cotas recebidas. Envie-o a quem trabalha com o programa
          (por exemplo pelo WhatsApp ou por e-mail). No computador, o ficheiro abre-se em <b>Telemóvel → Fichas recebidas → Importar ficheiro</b>.</p>
+      <div id="caixaListaEnvio" hidden>
+        <h3 style="margin:14px 0 6px">Cotas que vão no ficheiro</h3>
+        <ul class="lista-envio" id="listaEnvioCotas"></ul>
+        <p id="totaisEnvio" style="font-weight:600;margin:6px 0"></p>
+        <p class="nota">Esta lista segue também como texto junto com o ficheiro (na mensagem do WhatsApp ou no e-mail).</p>
+        <button class="grande secundario" id="btnCopiarLista" type="button">📋 Copiar a lista</button>
+      </div>
       <button class="grande primario" id="btnPartilhar">📤 Enviar o ficheiro</button>
       <button class="grande secundario" id="btnDescarregar">💾 Guardar o ficheiro no telemóvel</button>
       <div class="msg-erro" id="erroEnviar"></div>
@@ -294,7 +309,7 @@
 // (AES-256-GCM) com a chave que o programa deu a este telemóvel (código QR). Só o programa o abre.
 // ===================================================================================================
 const CHAVE_CFG = "gsf_config", CHAVE_FICHAS = "gsf_fichas", CHAVE_ENVIO = "gsf_ultimo_envio";
-const CHAVE_LISTA = "gsf_lista_cotas", CHAVE_PAG = "gsf_pagamentos";
+const CHAVE_LISTA = "gsf_lista_cotas", CHAVE_PAG = "gsf_pagamentos", CHAVE_HIST = "gsf_historico_envios";
 const FORMAS_OMISSAO = ["Dinheiro", "MB WAY", "Transferência bancária"];
 const PREFIXO_CODIGO = "GSF1";
 const $ = id => document.getElementById(id);
@@ -438,7 +453,7 @@ $("btnDesligar").onclick = () => {
   const resposta = prompt(texto, "");
   if (resposta === null) return;
   if (resposta.trim().toUpperCase() !== "DESLIGAR") { alert("Não escreveu DESLIGAR. O telemóvel continua ligado."); return; }
-  [CHAVE_CFG, CHAVE_FICHAS, CHAVE_ENVIO, CHAVE_LISTA, CHAVE_PAG].forEach(k => localStorage.removeItem(k));
+  [CHAVE_CFG, CHAVE_FICHAS, CHAVE_ENVIO, CHAVE_LISTA, CHAVE_PAG, CHAVE_HIST].forEach(k => localStorage.removeItem(k));
   cfg = null; fichas = []; pagamentos = []; listaCotas = null; iniciar();
 };
 
@@ -784,6 +799,60 @@ async function prepararEnvio() {
   $("btnPartilhar").disabled = $("btnDescarregar").disabled = !ficheiroPronto;
 }
 
+// ------------------------------------------------------------------ lista das cotas enviadas (vai como texto junto com o ficheiro)
+function totaisCotas(pags) {
+  const porForma = {};
+  let total = 0;
+  pags.forEach(p => { total += Number(p.valor || 0); porForma[p.metodo] = (porForma[p.metodo] || 0) + Number(p.valor || 0); });
+  return { total, porForma };
+}
+function linhaCota(p) { return `Nº ${p.numero} ${p.nome || ""} — ${p.ano} — ${euros(p.valor)} — ${p.metodo} (${p.data})`; }
+function textoTotais(pags) {
+  const t = totaisCotas(pags);
+  const formas = Object.entries(t.porForma).map(([f, v]) => `${f} ${euros(v)}`).join("; ");
+  return `Total: ${pags.length} ${pags.length === 1 ? "cota" : "cotas"}, ${euros(t.total)}` + (formas ? ` (${formas})` : "");
+}
+function textoListaCotas(pags, quando) {
+  const d = quando ? new Date(quando) : new Date();
+  return `Cotas recebidas por ${cfg.c || "cobrador"} — ${cfg.b}\nEnviado em ${d.toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" })}\n\n` +
+         pags.map(linhaCota).join("\n") + "\n\n" + textoTotais(pags);
+}
+function desenharListaEnvio() {
+  const pags = pagamentos.filter(p => enviadosPag.includes(p.id));
+  $("caixaListaEnvio").hidden = pags.length === 0;
+  const ul = $("listaEnvioCotas"); ul.innerHTML = "";
+  pags.forEach(p => {
+    const li = document.createElement("li");
+    const a = document.createElement("span"); a.textContent = `Nº ${p.numero} ${p.nome || ""} · ${p.ano} · ${p.metodo}`;
+    const b = document.createElement("span"); b.textContent = euros(p.valor);
+    li.append(a, b); ul.append(li);
+  });
+  $("totaisEnvio").textContent = pags.length ? textoTotais(pags) : "";
+}
+$("btnCopiarLista").onclick = async () => {
+  const texto = textoListaCotas(pagamentos.filter(p => enviadosPag.includes(p.id)));
+  try { await navigator.clipboard.writeText(texto); aviso("Lista copiada. Pode colá-la numa mensagem."); }
+  catch { prompt("Copie a lista:", texto); }
+};
+function desenharHistorico() {
+  const hist = ler(CHAVE_HIST, []);
+  $("caixaHistorico").hidden = hist.length === 0;
+  const div = $("listaHistorico"); div.innerHTML = "";
+  hist.slice().reverse().forEach(h => {
+    const bloco = document.createElement("div"); bloco.className = "hist-envio";
+    const t = document.createElement("p"); t.style.margin = "0 0 4px"; t.style.fontWeight = "600";
+    t.textContent = new Date(h.quando).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) + " — " + textoTotais(h.cotas);
+    const ul = document.createElement("ul"); ul.className = "lista-envio";
+    h.cotas.forEach(p => {
+      const li = document.createElement("li");
+      const a = document.createElement("span"); a.textContent = `Nº ${p.numero} ${p.nome || ""} · ${p.ano} · ${p.metodo}`;
+      const b = document.createElement("span"); b.textContent = euros(p.valor);
+      li.append(a, b); ul.append(li);
+    });
+    bloco.append(t, ul); div.append(bloco);
+  });
+}
+
 function quantosAEnviar() {
   return resumoEnvio(fichas.filter(f => enviadasIds.includes(f.id)).length, pagamentos.filter(p => enviadosPag.includes(p.id)).length);
 }
@@ -793,6 +862,7 @@ $("btnEnviar").onclick = () => {
   enviadosPag = pagamentos.map(p => p.id);
   $("qtdEnviar").textContent = quantosAEnviar() + ".";
   $("caixaConfirmar").hidden = true;
+  desenharListaEnvio();
   mostrar("ecraEnviar");
   prepararEnvio();
 };
@@ -802,7 +872,9 @@ $("btnPartilhar").onclick = () => {
   if (!ficheiroPronto) return;
   let pedido;
   try {
-    pedido = navigator.share({ files: [ficheiroPronto], title: "Fichas de sócios", text: `${quantosAEnviar()} — ${cfg.b}` });
+    const pags = pagamentos.filter(p => enviadosPag.includes(p.id));
+    const texto = pags.length ? textoListaCotas(pags) : `${quantosAEnviar()} — ${cfg.b}`;
+    pedido = navigator.share({ files: [ficheiroPronto], title: "Fichas de sócios", text: texto });
   } catch (e) { pedido = Promise.reject(e); }
   pedido.then(depoisDeEnviar).catch(e => {
     if (e && e.name === "AbortError") return;
@@ -836,13 +908,19 @@ $("btnConfirmarEnvio").onclick = () => {
   const enviados = pagamentos.filter(p => enviadosPag.includes(p.id));
   pagamentos = pagamentos.filter(p => !enviadosPag.includes(p.id));
   guardar(CHAVE_PAG, pagamentos);
+  // Fica um registo das cotas enviadas (os últimos 30 envios), para o cobrador poder consultar o que já entregou.
+  if (enviados.length) {
+    const hist = ler(CHAVE_HIST, []);
+    hist.push({ quando: agoraISO(), cotas: enviados.map(({ numero, nome, ano, valor, metodo, data }) => ({ numero, nome, ano, valor, metodo, data })) });
+    guardar(CHAVE_HIST, hist.slice(-30));
+  }
   if (listaCotas && enviados.length) {
     listaCotas.cotas = listaCotas.cotas.filter(c => !enviados.some(p => p.numero === c.numero && p.ano === c.ano));
     guardar(CHAVE_LISTA, listaCotas);
   }
   localStorage.removeItem(CHAVE_ENVIO);
   aviso("Enviado. Os dados enviados foram apagados do telemóvel.");
-  mostrar("ecraInicio"); desenharLista(); desenharCotas();
+  mostrar("ecraInicio"); desenharLista(); desenharCotas(); desenharHistorico();
 };
 $("btnNaoEnviado").onclick = () => { mostrar("ecraInicio"); desenharLista(); };
 
@@ -876,11 +954,13 @@ function iniciar() {
   try { sep = sessionStorage.getItem("gsf_separador") || (cfg.i > 0 ? "cotas" : "fichas"); } catch { }
   mostrarSeparador(sep);
   desenharCotas();
+  desenharHistorico();
   const ultimo = ler(CHAVE_ENVIO, null);
   if (ultimo && ((ultimo.ids || []).some(id => fichas.some(f => f.id === id)) || (ultimo.pags || []).some(id => pagamentos.some(p => p.id === id)))) {
     enviadasIds = ultimo.ids || [];
     enviadosPag = ultimo.pags || [];
     $("qtdEnviar").textContent = quantosAEnviar() + ".";
+    desenharListaEnvio();
     $("caixaConfirmar").hidden = false;
     mostrar("ecraEnviar");
     prepararEnvio();
