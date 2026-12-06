@@ -1,6 +1,6 @@
 // Guarda a aplicação no telemóvel para funcionar sem Internet.
 // Ao mudar algum ficheiro da aplicação, aumente a VERSAO para os telemóveis receberem a versão nova.
-const VERSAO = "fichas-socios-v6";
+const VERSAO = "fichas-socios-v7";
 const FICHEIROS = ["./", "index.html", "jsQR.js", "manifest.webmanifest", "icone-192.png", "icone-512.png"];
 
 self.addEventListener("install", e => {

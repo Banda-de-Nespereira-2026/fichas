@@ -213,14 +213,7 @@
       <input id="f_nome" autocapitalize="words" maxlength="100" required>
       <div class="msg-erro" data-para="f_nome"></div>
 
-      <label for="f_telefone">Telemóvel <span class="opc">(opcional)</span></label>
-      <input id="f_telefone" type="tel" inputmode="tel" maxlength="20" placeholder="912 345 678">
-      <div class="msg-erro" data-para="f_telefone"></div>
-
-      <label for="f_email">E-mail <span class="opc">(opcional)</span></label>
-      <input id="f_email" type="email" inputmode="email" autocapitalize="off" maxlength="100">
-      <div class="msg-erro" data-para="f_email"></div>
-
+      <!-- Mesma ordem da ficha do programa: nº, nome, rua, localidade, código postal, telefone, e-mail, tipo, nascimento. -->
       <label for="f_rua">Morada <span class="opc">(rua, número, andar)</span></label>
       <input id="f_rua" autocapitalize="words" maxlength="120">
 
@@ -239,15 +232,23 @@
       </div>
       <div class="msg-erro" data-para="f_cp"></div>
 
-      <label for="f_nasc">Data de nascimento</label>
-      <input id="f_nasc" type="date">
-      <div class="msg-erro" data-para="f_nasc"></div>
+      <label for="f_telefone">Telemóvel <span class="opc">(opcional)</span></label>
+      <input id="f_telefone" type="tel" inputmode="tel" maxlength="20" placeholder="912 345 678">
+      <div class="msg-erro" data-para="f_telefone"></div>
+
+      <label for="f_email">E-mail <span class="opc">(opcional)</span></label>
+      <input id="f_email" type="email" inputmode="email" autocapitalize="off" maxlength="100">
+      <div class="msg-erro" data-para="f_email"></div>
 
       <label for="f_tipo">Tipo de sócio</label>
       <select id="f_tipo">
         <option>Ativo</option><option>Músico</option><option>Honorário</option><option>Júnior</option>
       </select>
       <div class="msg-erro" data-para="f_tipo"></div>
+
+      <label for="f_nasc">Data de nascimento</label>
+      <input id="f_nasc" type="date">
+      <div class="msg-erro" data-para="f_nasc"></div>
 
       <label>Fotografia <span class="opc">(opcional)</span></label>
       <div class="foto">
