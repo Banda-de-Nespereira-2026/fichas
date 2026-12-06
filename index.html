@@ -99,6 +99,7 @@
   @media (prefers-color-scheme: dark) { .estado.por-enviar { background: #4a3d10; color: #ffe08a; } .estado.enviada { background: #1d3f27; color: #9fe0b0; } }
   .fundo-modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 30; display: flex; align-items: flex-end; justify-content: center; padding: 16px; }
   .fundo-modal[hidden] { display: none; }
+  [hidden] { display: none !important; }   /* "hidden" ganha sempre a regras como button.grande { display: block } */
   .modal { width: 100%; max-width: 520px; margin: 0 0 env(safe-area-inset-bottom); max-height: 90vh; overflow: auto; }
   .formas { display: grid; gap: 8px; }
   .formas label { display: flex; gap: 10px; align-items: center; font-weight: 400; margin: 0; padding: 12px; border: 1px solid var(--linha); border-radius: 10px; }
@@ -172,6 +173,7 @@
         <p class="vazio" id="cotasVazia" hidden>Não há cotas por cobrar.</p>
       </div>
       <button class="grande secundario" id="btnVerCobradas">✔ Ver as cotas já cobradas</button>
+      <button class="grande secundario" id="btnVerCorrigir" hidden>✏ Corrigir dados dos sócios</button>
       <button class="grande secundario" id="btnAbrirLista">📂 Abrir a lista de cotas recebida</button>
       <input id="ficheiroLista" type="file" accept=".txt,text/plain,application/json" hidden>
       <div class="msg-erro" id="erroLista"></div>
@@ -188,6 +190,19 @@
       <ul class="socios-cotas" id="listaCobradas"></ul>
       <p class="vazio" id="cobradasVazia" hidden>Ainda não cobrou nenhuma cota.</p>
       <button class="grande secundario" id="btnVoltarCotas">← Voltar às cotas para cobrar</button>
+    </div>
+
+    <!-- Sócios que o programa pediu para confirmar ou corrigir os dados. -->
+    <div id="painelCorrigir" hidden>
+      <div class="cartao">
+        <h2>Corrigir dados dos sócios</h2>
+        <p id="resumoCorrigir"></p>
+        <p class="nota">Toque em “Corrigir” para ver os dados que o programa tem e emendar o que estiver errado ou em falta.</p>
+        <input id="buscaCorrigir" type="search" placeholder="Procurar sócio (nome ou número)" autocomplete="off">
+      </div>
+      <ul class="socios-cotas" id="listaCorrigir"></ul>
+      <p class="vazio" id="corrigirVazia" hidden>Nenhum sócio encontrado.</p>
+      <button class="grande secundario" id="btnVoltarCotas2">← Voltar às cotas para cobrar</button>
     </div>
 
     <button class="grande secundario" id="btnEnviar" style="margin-top:14px">📤 Enviar para o programa</button>
@@ -254,16 +269,19 @@
       <input id="f_email" type="email" inputmode="email" autocapitalize="off" maxlength="100">
       <div class="msg-erro" data-para="f_email"></div>
 
-      <label for="f_tipo">Tipo de sócio</label>
-      <select id="f_tipo">
-        <option>Ativo</option><option>Músico</option><option>Honorário</option><option>Júnior</option>
-      </select>
-      <div class="msg-erro" data-para="f_tipo"></div>
+      <div id="blocoTipo">
+        <label for="f_tipo">Tipo de sócio</label>
+        <select id="f_tipo">
+          <option>Ativo</option><option>Músico</option><option>Honorário</option><option>Júnior</option>
+        </select>
+        <div class="msg-erro" data-para="f_tipo"></div>
+      </div>
 
       <label for="f_nasc">Data de nascimento</label>
       <input id="f_nasc" type="date">
       <div class="msg-erro" data-para="f_nasc"></div>
 
+      <div id="blocoNova">
       <label>Fotografia <span class="opc">(opcional)</span></label>
       <div class="foto">
         <img id="imgFoto" alt="">
@@ -279,9 +297,13 @@
         <span id="textoConsent"></span>
       </div>
       <p class="nota" style="margin-top:10px" id="textoInfo"></p>
+      </div>
+      <p class="nota" id="notaCorrecao" hidden style="margin-top:10px">Corrija o que estiver errado ou em falta e carregue em
+        “Guardar correção”. Só segue para o programa o que mudar; lá, a correção é conferida antes de mudar a ficha do sócio.</p>
 
-      <button class="grande primario" type="submit" style="margin-top:16px">Guardar ficha</button>
+      <button class="grande primario" type="submit" style="margin-top:16px" id="btnGuardarFicha">Guardar ficha</button>
       <button class="grande perigo" type="button" id="btnApagarFicha" hidden>Apagar esta ficha</button>
+      <button class="grande secundario" type="button" id="btnDesfazerCorrecao" hidden>Desfazer a correção (voltar aos dados do programa)</button>
     </form>
   </section>
 
@@ -299,6 +321,8 @@
         <p class="nota">Esta lista segue também como texto junto com o ficheiro (na mensagem do WhatsApp ou no e-mail).</p>
         <button class="grande secundario" id="btnCopiarLista" type="button">📋 Copiar a lista</button>
       </div>
+      <button class="grande primario" id="btnEmailBanda" hidden>✉ Enviar por e-mail para a banda</button>
+      <p class="nota" id="notaEmailBanda" hidden></p>
       <button class="grande primario" id="btnPartilhar">📤 Enviar o ficheiro</button>
       <button class="grande secundario" id="btnDescarregar">💾 Guardar o ficheiro no telemóvel</button>
       <div class="msg-erro" id="erroEnviar"></div>
@@ -325,6 +349,8 @@
 // ===================================================================================================
 const CHAVE_CFG = "gsf_config", CHAVE_FICHAS = "gsf_fichas", CHAVE_ENVIO = "gsf_ultimo_envio";
 const CHAVE_LISTA = "gsf_lista_cotas", CHAVE_PAG = "gsf_pagamentos", CHAVE_HIST = "gsf_historico_envios";
+const CHAVE_CORR = "gsf_correcoes";
+let correcoes = [], enviadasCorr = [];
 const FORMAS_OMISSAO = ["Dinheiro", "MB WAY", "Transferência bancária"];
 const PREFIXO_CODIGO = "GSF1";
 const $ = id => document.getElementById(id);
@@ -402,8 +428,10 @@ function lerCodigo(texto) {
   try { c = JSON.parse(new TextDecoder().decode(b64urlParaBytes(texto.slice(PREFIXO_CODIGO.length)))); }
   catch { throw new Error("O código está incompleto ou foi mal copiado."); }
   if (!c || !c.k || !c.id || !c.b || b64urlParaBytes(c.k).length !== 32) throw new Error("O código está incompleto ou foi mal copiado.");
-  return { b: String(c.b), c: String(c.c || ""), i: Number(c.i) || 0, id: String(c.id), k: String(c.k) };
+  return { b: String(c.b), c: String(c.c || ""), i: Number(c.i) || 0, id: String(c.id), k: String(c.k), e: emailValido(c.e) };
 }
+// E-mail da banda (para onde o cobrador manda o ficheiro): vem no código QR e em cada lista de cotas.
+function emailValido(e) { e = String(e || "").trim(); return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(e) && e.length <= 100 ? e : ""; }
 function aplicarConfiguracao(novo) {
   if (cfg && fichas.length && (cfg.id !== novo.id)) {
     if (!confirm("Este telemóvel tem " + fichas.length + " ficha(s) por enviar. As fichas passam a seguir com o novo código. Continuar?")) return false;
@@ -468,8 +496,8 @@ $("btnDesligar").onclick = () => {
   const resposta = prompt(texto, "");
   if (resposta === null) return;
   if (resposta.trim().toUpperCase() !== "DESLIGAR") { alert("Não escreveu DESLIGAR. O telemóvel continua ligado."); return; }
-  [CHAVE_CFG, CHAVE_FICHAS, CHAVE_ENVIO, CHAVE_LISTA, CHAVE_PAG, CHAVE_HIST].forEach(k => localStorage.removeItem(k));
-  cfg = null; fichas = []; pagamentos = []; listaCotas = null; iniciar();
+  [CHAVE_CFG, CHAVE_FICHAS, CHAVE_ENVIO, CHAVE_LISTA, CHAVE_PAG, CHAVE_HIST, CHAVE_CORR].forEach(k => localStorage.removeItem(k));
+  cfg = null; fichas = []; pagamentos = []; correcoes = []; listaCotas = null; iniciar();
 };
 
 // ------------------------------------------------------------------ lista de fichas
@@ -492,16 +520,17 @@ function desenharLista() {
 }
 
 function euros(v) { return Number(v || 0).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €"; }
-function resumoEnvio(nf, np) {
+function resumoEnvio(nf, np, nc) {
   const partes = [];
   if (nf) partes.push(nf + (nf === 1 ? " ficha de sócio" : " fichas de sócio"));
   if (np) partes.push(np + (np === 1 ? " cota recebida" : " cotas recebidas"));
-  return partes.join(" e ");
+  if (nc) partes.push(nc + (nc === 1 ? " correção de dados" : " correções de dados"));
+  return partes.length > 1 ? partes.slice(0, -1).join(", ") + " e " + partes[partes.length - 1] : partes.join("");
 }
 function atualizarEnviar() {
-  const nf = fichas.length, np = pagamentos.length;
-  $("btnEnviar").disabled = nf + np === 0;
-  $("btnEnviar").textContent = "📤 Enviar para o programa" + (nf + np ? " (" + resumoEnvio(nf, np) + ")" : "");
+  const nf = fichas.length, np = pagamentos.length, nc = correcoes.length;
+  $("btnEnviar").disabled = nf + np + nc === 0;
+  $("btnEnviar").textContent = "📤 Enviar para o programa" + (nf + np + nc ? " (" + resumoEnvio(nf, np, nc) + ")" : "");
 }
 
 // ------------------------------------------------------------------ separadores
@@ -509,15 +538,20 @@ function mostrarSeparador(qual) {
   $("sepFichas").classList.toggle("ativo", qual === "fichas");
   $("sepCotas").classList.toggle("ativo", qual === "cotas");
   $("painelFichas").hidden = qual !== "fichas";
-  if (qual !== "cotas") verCobradas = false;
-  $("painelCotas").hidden = qual !== "cotas" || verCobradas;
-  $("painelCobradas").hidden = qual !== "cotas" || !verCobradas;
+  if (qual !== "cotas") vistaCotas = "cotas";
+  $("painelCotas").hidden = qual !== "cotas" || vistaCotas !== "cotas";
+  $("painelCobradas").hidden = qual !== "cotas" || vistaCotas !== "cobradas";
+  $("painelCorrigir").hidden = qual !== "cotas" || vistaCotas !== "corrigir";
   try { sessionStorage.setItem("gsf_separador", qual); } catch { }
-  if (qual === "cotas") { desenharCotas(); desenharCobradas(); }
+  if (qual === "cotas") { desenharCotas(); desenharCobradas(); desenharCorrigir(); }
 }
-let verCobradas = false;
-$("btnVerCobradas").onclick = () => { verCobradas = true; mostrarSeparador("cotas"); window.scrollTo(0, 0); };
-$("btnVoltarCotas").onclick = () => { verCobradas = false; mostrarSeparador("cotas"); window.scrollTo(0, 0); };
+// No separador Cotas: "cotas" (por cobrar), "cobradas" ou "corrigir" (dados dos sócios).
+let vistaCotas = "cotas";
+function verVista(v) { vistaCotas = v; mostrarSeparador("cotas"); window.scrollTo(0, 0); }
+$("btnVerCobradas").onclick = () => verVista("cobradas");
+$("btnVerCorrigir").onclick = () => verVista("corrigir");
+$("btnVoltarCotas").onclick = () => verVista("cotas");
+$("btnVoltarCotas2").onclick = () => verVista("cotas");
 $("sepFichas").onclick = () => mostrarSeparador("fichas");
 $("sepCotas").onclick = () => mostrarSeparador("cotas");
 
@@ -531,6 +565,9 @@ function desenharCotas() {
   const cobradas = pagamentos.length + ler(CHAVE_HIST, []).reduce((n, h) => n + h.cotas.length, 0);
   $("btnVerCobradas").textContent = `✔ Ver as cotas já cobradas (${cobradas})`;
   $("btnVerCobradas").hidden = cobradas === 0;
+  const sociosCorrigir = listaCotas && Array.isArray(listaCotas.socios) ? listaCotas.socios.length : 0;
+  $("btnVerCorrigir").hidden = sociosCorrigir === 0;
+  $("btnVerCorrigir").textContent = `✏ Corrigir dados dos sócios (${sociosCorrigir})`;
   $("semLista").hidden = !!listaCotas;
   $("comLista").hidden = !listaCotas;
   $("btnAbrirLista").textContent = listaCotas ? "📂 Abrir uma lista de cotas mais recente" : "📂 Abrir a lista de cotas recebida";
@@ -640,10 +677,18 @@ $("ficheiroLista").onchange = async e => {
       cotas: l.cotas.map(c => ({ numero: Number(c.numero) || 0, nome: String(c.nome || ""), rua: String(c.rua || ""), localidade: String(c.localidade || ""),
                                  telefone: String(c.telefone || ""), ano: Number(c.ano) || 0, valor: Number(c.valor) || 0 }))
                     .filter(c => c.numero > 0 && c.ano > 0),
+      // Sócios para confirmar/corrigir os dados (podem não vir: listas antigas ou sem pedidos de correção).
+      socios: (Array.isArray(l.socios) ? l.socios : []).map(s => ({
+        numero: Number(s.numero) || 0, nome: String(s.nome || ""), rua: String(s.rua || ""), localidade: String(s.localidade || ""),
+        codPostal: String(s.codPostal || ""), locCodPostal: String(s.locCodPostal || ""), telefone: String(s.telefone || ""),
+        email: String(s.email || ""), nascimentoIso: /^\d{4}-\d{2}-\d{2}$/.test(String(s.dataNascimento || "")) ? String(s.dataNascimento) : "",
+      })).filter(s => s.numero > 0),
     };
     if (!guardar(CHAVE_LISTA, nova)) return;
     listaCotas = nova;
-    aviso(`Lista recebida: ${nova.cotas.length} cota(s) para cobrar.`);
+    const email = emailValido(l.emailBanda);
+    if (email && email !== cfg.e) { cfg.e = email; guardar(CHAVE_CFG, cfg); }
+    aviso(`Lista recebida: ${nova.cotas.length} cota(s) para cobrar` + (nova.socios.length ? ` e ${nova.socios.length} sócio(s) para corrigir os dados.` : "."));
     desenharCotas();
   } catch (err) { $("erroLista").textContent = err.message; }
 };
@@ -666,6 +711,7 @@ function mostrarFoto() {
 }
 function abrirFicha(id) {
   limparErros();
+  modoCorrecao = null; modoFormulario(false);
   const f = id ? fichas.find(x => x.id === id) : null;
   emEdicao = f ? f.id : null;
   $("tituloFicha").textContent = f ? "Ficha de " + f.nome : "Nova ficha";
@@ -721,7 +767,7 @@ function validar() {
   if (nome.length < 3 || !nome.includes(" ")) { erro("f_nome", "Escreva o nome completo (nome e apelido)."); ok = false; }
   const num = $("f_numero").value.trim();
   if (num && !/^[1-9]\d{0,5}$/.test(num)) { erro("f_numero", "O número de sócio só pode ter algarismos (ex.: 125)."); ok = false; }
-  else if (num && fichas.some(x => x.id !== emEdicao && String(x.numero || "") === num)) {
+  else if (num && !modoCorrecao && fichas.some(x => x.id !== emEdicao && String(x.numero || "") === num)) {
     erro("f_numero", "Já há outra ficha neste telemóvel com o número " + num + "."); ok = false;
   }
   const tel = $("f_telefone").value.trim();
@@ -746,6 +792,7 @@ function validar() {
 $("form").onsubmit = e => {
   e.preventDefault();
   if (!validar()) return;
+  if (modoCorrecao) { guardarCorrecao(); return; }
   const antiga = emEdicao ? fichas.find(x => x.id === emEdicao) : null;
   const consent = $("f_consent").checked;
   const f = {
@@ -788,12 +835,20 @@ function textoConsentimento() {
 }
 
 // ------------------------------------------------------------------ envio (ficheiro cifrado)
-async function criarFicheiro(lista, pags) {
+async function criarFicheiro(lista, pags, corrs) {
   const chave = await crypto.subtle.importKey("raw", b64urlParaBytes(cfg.k), "AES-GCM", false, ["encrypt"]);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const conteudo = { formato: "GS-FICHAS", versao: 1, telemovel: cfg.id, cobrador: cfg.c, cobradorId: cfg.i, criado: agoraISO(),
                      fichas: lista.map(({ nascimentoIso, ...f }) => f),
-                     pagamentos: (pags || []).map(p => ({ id: p.id, numero: p.numero, ano: p.ano, valor: p.valor, metodo: p.metodo, data: p.data })) };
+                     pagamentos: (pags || []).map(p => ({ id: p.id, numero: p.numero, ano: p.ano, valor: p.valor, metodo: p.metodo, data: p.data })),
+                     // Correções de dados: só os campos que mudaram (a data de nascimento vai em dd/mm/aaaa, como no programa).
+                     correcoes: (corrs || []).map(c => {
+                       const campos = {};
+                       for (const [k, v] of Object.entries(c.novos)) {
+                         if (k === "nascimentoIso") campos.dataNascimento = isoParaPt(v); else campos[k] = v;
+                       }
+                       return { id: c.id, numero: c.numero, criada: c.criada, campos };
+                     }) };
   const dados = new TextEncoder().encode(JSON.stringify(conteudo));
   const aad = new TextEncoder().encode("GS-FICHAS-1|" + cfg.id);
   const cifrado = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad, tagLength: 128 }, chave, dados));
@@ -810,15 +865,21 @@ async function criarFicheiro(lista, pags) {
 let ficheiroPronto = null;
 async function prepararEnvio() {
   ficheiroPronto = null;
-  $("btnPartilhar").disabled = $("btnDescarregar").disabled = true;
+  $("btnPartilhar").disabled = $("btnDescarregar").disabled = $("btnEmailBanda").disabled = true;
   $("erroEnviar").textContent = "";
+  $("btnEmailBanda").hidden = !cfg.e;
+  $("notaEmailBanda").hidden = true;
   try {
-    ficheiroPronto = await criarFicheiro(fichas.filter(f => enviadasIds.includes(f.id)), pagamentos.filter(p => enviadosPag.includes(p.id)));
+    ficheiroPronto = await criarFicheiro(fichas.filter(f => enviadasIds.includes(f.id)), pagamentos.filter(p => enviadosPag.includes(p.id)),
+                                         correcoes.filter(c => enviadasCorr.includes(c.id)));
     $("btnPartilhar").hidden = !(navigator.canShare && navigator.canShare({ files: [ficheiroPronto] }));
   } catch (e) {
     $("erroEnviar").textContent = "Não foi possível preparar o ficheiro: " + (e && e.message ? e.message : e);
   }
-  $("btnPartilhar").disabled = $("btnDescarregar").disabled = !ficheiroPronto;
+  $("btnPartilhar").disabled = $("btnDescarregar").disabled = $("btnEmailBanda").disabled = !ficheiroPronto;
+  // Com o e-mail da banda, o botão do e-mail é o principal; o outro serve para o WhatsApp.
+  $("btnPartilhar").className = "grande " + (cfg.e ? "secundario" : "primario");
+  $("btnPartilhar").textContent = cfg.e ? "📤 Enviar de outra forma (WhatsApp...)" : "📤 Enviar o ficheiro";
 }
 
 // ------------------------------------------------------------------ lista das cotas enviadas (vai como texto junto com o ficheiro)
@@ -891,13 +952,107 @@ function desenharCobradas() {
 }
 function desenharHistorico() { desenharCobradas(); }
 
+// ------------------------------------------------------------------ correção dos dados dos sócios
+// Campos que o cobrador pode corrigir: nome no telemóvel → nome no programa.
+const CAMPOS_CORRIGIR = [["nome", "Nome"], ["rua", "Morada"], ["localidade", "Localidade"], ["codPostal", "Código postal"],
+                         ["locCodPostal", "Localidade do código"], ["telefone", "Telefone"], ["email", "E-mail"], ["nascimentoIso", "Data de nascimento"]];
+const correcaoDe = n => correcoes.find(c => c.numero === n);
+function desenharCorrigir() {
+  const socios = listaCotas && Array.isArray(listaCotas.socios) ? listaCotas.socios : [];
+  const porEnviar = socios.filter(s => correcaoDe(s.numero)).length;
+  const enviadas = socios.filter(s => !correcaoDe(s.numero) && s.enviada).length;
+  $("resumoCorrigir").textContent = `${socios.length} sócio(s) para confirmar os dados. Corrigidos por enviar: ${porEnviar}. Já enviados: ${enviadas}.`;
+  const busca = $("buscaCorrigir").value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const ul = $("listaCorrigir"); ul.innerHTML = "";
+  let mostrados = 0;
+  for (const s of socios) {
+    const chave = (s.numero + " " + s.nome).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    if (busca && !chave.includes(busca)) continue;
+    mostrados++;
+    const c = correcaoDe(s.numero);
+    const d = c ? { ...s, ...c.novos } : s;
+    const li = document.createElement("li");
+    const nome = document.createElement("div"); nome.className = "sc-nome"; nome.textContent = `N.º ${s.numero} · ${d.nome}`;
+    const det = document.createElement("div"); det.className = "sc-det";
+    det.textContent = [d.rua, d.localidade, (d.codPostal + " " + d.locCodPostal).trim(), d.telefone, d.email,
+                       d.nascimentoIso ? "nasc. " + isoParaPt(d.nascimentoIso) : ""].filter(Boolean).join(" · ") || "Sem dados de contacto.";
+    const linha = document.createElement("div"); linha.className = "sc-cota";
+    const estado = document.createElement("span"); estado.className = "ano";
+    const e = document.createElement("span");
+    if (c) { e.className = "estado por-enviar"; e.textContent = `✏ ${Object.keys(c.novos).length} campo(s) corrigido(s), por enviar`; }
+    else if (s.enviada) { e.className = "estado enviada"; e.textContent = "📤 Correção enviada ao programa"; }
+    else { e.textContent = "Por confirmar"; e.style.color = "var(--cinza)"; }
+    estado.append(e);
+    const b = document.createElement("button"); b.type = "button"; b.className = c ? "anular" : "recebi";
+    b.textContent = c ? "Ver / alterar" : "Corrigir"; b.onclick = () => abrirCorrecao(s.numero);
+    linha.append(estado, b);
+    li.append(nome, det, linha); ul.append(li);
+  }
+  $("corrigirVazia").hidden = mostrados > 0 || socios.length === 0;
+}
+$("buscaCorrigir").addEventListener("input", desenharCorrigir);
+
+let modoCorrecao = null;   // número do sócio a corrigir (null = ficha nova / ficha do telemóvel)
+function modoFormulario(correcao) {
+  $("blocoTipo").hidden = $("blocoNova").hidden = !!correcao;
+  $("notaCorrecao").hidden = !correcao;
+  $("btnDesfazerCorrecao").hidden = !(correcao && correcaoDe(modoCorrecao));
+  $("f_numero").readOnly = !!correcao;
+  $("btnGuardarFicha").textContent = correcao ? "Guardar correção" : "Guardar ficha";
+}
+function abrirCorrecao(numero) {
+  const s = (listaCotas.socios || []).find(x => x.numero === numero);
+  if (!s) return;
+  limparErros();
+  modoCorrecao = numero; emEdicao = null;
+  const c = correcaoDe(numero);
+  const d = c ? { ...s, ...c.novos } : s;
+  $("tituloFicha").textContent = "Corrigir dados de " + s.nome;
+  $("f_numero").value = s.numero;
+  $("f_nome").value = d.nome; $("f_rua").value = d.rua; $("f_localidade").value = d.localidade;
+  $("f_cp").value = d.codPostal; $("f_loccp").value = d.locCodPostal; $("f_telefone").value = d.telefone; $("f_email").value = d.email;
+  $("f_nasc").value = d.nascimentoIso || ""; $("f_nasc").max = hojeISO();
+  $("f_tipo").value = "Ativo";
+  $("btnApagarFicha").hidden = true;
+  modoFormulario(true);
+  mostrar("ecraFicha");
+}
+function guardarCorrecao() {
+  const s = (listaCotas.socios || []).find(x => x.numero === modoCorrecao);
+  if (!s) return;
+  const atual = {
+    nome: $("f_nome").value.trim().replace(/\s+/g, " "), rua: $("f_rua").value.trim(), localidade: $("f_localidade").value.trim(),
+    codPostal: $("f_cp").value.trim(), locCodPostal: $("f_loccp").value.trim(), telefone: $("f_telefone").value.trim(),
+    email: $("f_email").value.trim(), nascimentoIso: $("f_nasc").value,
+  };
+  const novos = {};
+  for (const [k] of CAMPOS_CORRIGIR) if ((atual[k] || "") !== (s[k] || "")) novos[k] = atual[k];
+  const outras = correcoes.filter(c => c.numero !== s.numero);
+  const antiga = correcaoDe(s.numero);
+  if (Object.keys(novos).length) outras.push({ id: antiga ? antiga.id : uuid(), numero: s.numero, nome: s.nome, criada: agoraISO(), novos });
+  if (!guardar(CHAVE_CORR, outras)) return;
+  correcoes = outras;
+  aviso(Object.keys(novos).length ? `Correção de ${s.nome} guardada (${Object.keys(novos).length} campo(s)).` : "Não mudou nenhum dado: não há nada a enviar.");
+  modoCorrecao = null; modoFormulario(false);
+  mostrar("ecraInicio"); verVista("corrigir"); atualizarEnviar();
+}
+$("btnDesfazerCorrecao").onclick = () => {
+  const c = correcaoDe(modoCorrecao);
+  if (!c || !confirm(`Desfazer a correção de ${c.nome}? Volta aos dados que vieram do programa.`)) return;
+  correcoes = correcoes.filter(x => x.numero !== modoCorrecao); guardar(CHAVE_CORR, correcoes);
+  modoCorrecao = null; modoFormulario(false);
+  aviso("Correção desfeita."); mostrar("ecraInicio"); verVista("corrigir"); atualizarEnviar();
+};
+
 function quantosAEnviar() {
-  return resumoEnvio(fichas.filter(f => enviadasIds.includes(f.id)).length, pagamentos.filter(p => enviadosPag.includes(p.id)).length);
+  return resumoEnvio(fichas.filter(f => enviadasIds.includes(f.id)).length, pagamentos.filter(p => enviadosPag.includes(p.id)).length,
+                     correcoes.filter(c => enviadasCorr.includes(c.id)).length);
 }
 $("btnEnviar").onclick = () => {
-  if (!fichas.length && !pagamentos.length) return;
+  if (!fichas.length && !pagamentos.length && !correcoes.length) return;
   enviadasIds = fichas.map(f => f.id);
   enviadosPag = pagamentos.map(p => p.id);
+  enviadasCorr = correcoes.map(c => c.id);
   $("qtdEnviar").textContent = quantosAEnviar() + ".";
   $("caixaConfirmar").hidden = true;
   desenharListaEnvio();
@@ -921,6 +1076,45 @@ $("btnPartilhar").onclick = () => {
   });
 };
 
+// Enviar por e-mail para a banda. O telemóvel não deixa uma página escolher o destinatário e anexar um ficheiro ao mesmo
+// tempo; por isso o endereço da banda fica copiado (é só colar no "Para") e a partilha abre com o ficheiro já anexado.
+$("btnEmailBanda").onclick = () => {
+  $("erroEnviar").textContent = "";
+  if (!ficheiroPronto || !cfg.e) return;
+  const pags = pagamentos.filter(p => enviadosPag.includes(p.id));
+  const assunto = `Fichas de sócios — ${cfg.c || "cobrador"} — ${new Date().toLocaleDateString("pt-PT")}`;
+  const texto = pags.length ? textoListaCotas(pags) : `${quantosAEnviar()} — ${cfg.b}`;
+  try { navigator.clipboard.writeText(cfg.e).catch(() => { }); } catch { }
+  $("notaEmailBanda").hidden = false;
+  if (navigator.canShare && navigator.canShare({ files: [ficheiroPronto] })) {
+    $("notaEmailBanda").innerHTML = "";
+    $("notaEmailBanda").append("Escolha o Gmail (ou outra aplicação de e-mail). O endereço da banda, ",
+                               Object.assign(document.createElement("b"), { textContent: cfg.e }),
+                               ", foi copiado: no campo “Para”, toque e mantenha o dedo, e escolha “Colar”.");
+    let pedido;
+    try { pedido = navigator.share({ files: [ficheiroPronto], title: assunto, text: texto }); }
+    catch (e) { pedido = Promise.reject(e); }
+    pedido.then(depoisDeEnviar).catch(e => {
+      if (e && e.name === "AbortError") return;
+      $("erroEnviar").textContent = "Não foi possível abrir o e-mail (" + (e && e.message ? e.message : e) + ").";
+    });
+    return;
+  }
+  // Sem partilha de ficheiros (alguns navegadores): guarda o ficheiro e abre um e-mail já com o endereço e o assunto;
+  // o ficheiro tem de ser anexado à mão, a partir das Transferências.
+  try {
+    const url = URL.createObjectURL(ficheiroPronto);
+    const a = document.createElement("a"); a.href = url; a.download = ficheiroPronto.name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  } catch { }
+  $("notaEmailBanda").textContent = `O ficheiro ${ficheiroPronto.name} foi guardado nas Transferências. ` +
+                                    "No e-mail que abriu, anexe-o (📎) antes de enviar.";
+  location.href = "mailto:" + cfg.e + "?subject=" + encodeURIComponent(assunto) +
+                  "&body=" + encodeURIComponent("Segue em anexo o ficheiro " + ficheiroPronto.name + ".\n\n" + texto);
+  depoisDeEnviar();
+};
+
 $("btnDescarregar").onclick = () => {
   $("erroEnviar").textContent = "";
   try {
@@ -935,7 +1129,7 @@ $("btnDescarregar").onclick = () => {
 };
 
 function depoisDeEnviar() {
-  guardar(CHAVE_ENVIO, { quando: agoraISO(), ids: enviadasIds, pags: enviadosPag });
+  guardar(CHAVE_ENVIO, { quando: agoraISO(), ids: enviadasIds, pags: enviadosPag, corr: enviadasCorr });
   $("caixaConfirmar").hidden = false;
   $("caixaConfirmar").scrollIntoView({ behavior: "smooth" });
 }
@@ -956,9 +1150,17 @@ $("btnConfirmarEnvio").onclick = () => {
     listaCotas.cotas = listaCotas.cotas.filter(c => !enviados.some(p => p.numero === c.numero && p.ano === c.ano));
     guardar(CHAVE_LISTA, listaCotas);
   }
+  // As correções enviadas saem do telemóvel; o sócio fica marcado como "enviada" na lista para corrigir.
+  const corrEnviadas = correcoes.filter(c => enviadasCorr.includes(c.id));
+  correcoes = correcoes.filter(c => !enviadasCorr.includes(c.id));
+  guardar(CHAVE_CORR, correcoes);
+  if (listaCotas && listaCotas.socios && corrEnviadas.length) {
+    for (const s of listaCotas.socios) if (corrEnviadas.some(c => c.numero === s.numero)) s.enviada = agoraISO();
+    guardar(CHAVE_LISTA, listaCotas);
+  }
   localStorage.removeItem(CHAVE_ENVIO);
   aviso("Enviado. Os dados enviados foram apagados do telemóvel.");
-  mostrar("ecraInicio"); desenharLista(); desenharCotas(); desenharHistorico();
+  mostrar("ecraInicio"); desenharLista(); desenharCotas(); desenharHistorico(); desenharCorrigir();
 };
 $("btnNaoEnviado").onclick = () => { mostrar("ecraInicio"); desenharLista(); };
 
@@ -974,6 +1176,7 @@ function iniciar() {
   fichas = ler(CHAVE_FICHAS, []);
   listaCotas = ler(CHAVE_LISTA, null);
   pagamentos = ler(CHAVE_PAG, []);
+  correcoes = ler(CHAVE_CORR, []);
   if (!cfg) {
     $("subtitulo").textContent = "Não configurado";
     $("dicaInstalar").textContent = instalado() ? "" : textoInstalar() + " Faça isto antes de ler o código.";
@@ -994,9 +1197,11 @@ function iniciar() {
   desenharCotas();
   desenharHistorico();
   const ultimo = ler(CHAVE_ENVIO, null);
-  if (ultimo && ((ultimo.ids || []).some(id => fichas.some(f => f.id === id)) || (ultimo.pags || []).some(id => pagamentos.some(p => p.id === id)))) {
+  if (ultimo && ((ultimo.ids || []).some(id => fichas.some(f => f.id === id)) || (ultimo.pags || []).some(id => pagamentos.some(p => p.id === id)) ||
+                 (ultimo.corr || []).some(id => correcoes.some(c => c.id === id)))) {
     enviadasIds = ultimo.ids || [];
     enviadosPag = ultimo.pags || [];
+    enviadasCorr = ultimo.corr || [];
     $("qtdEnviar").textContent = quantosAEnviar() + ".";
     desenharListaEnvio();
     $("caixaConfirmar").hidden = false;

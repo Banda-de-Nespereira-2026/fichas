@@ -1,4 +1,4 @@
-FICHAS DE SÓCIOS — aplicação do telemóvel
+﻿FICHAS DE SÓCIOS — aplicação do telemóvel
 ==========================================
 
 Serve para preencher fichas de sócio na rua, no telemóvel (Android ou iPhone), mesmo sem Internet.
@@ -46,6 +46,18 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    Depois de enviar, as cotas ficam no telemóvel em Cotas → "Ver as cotas já cobradas", marcadas "Enviada" (últimos 30 envios).
    No programa: Telemóvel → Cotas recebidas pelos cobradores → "Importar ficheiro do telemóvel" → confirmar os
    pagamentos. As linhas a vermelho têm avisos (valor diferente, cota já paga, sócio de outro cobrador...).
+
+   ENVIAR POR E-MAIL PARA A BANDA: com o e-mail da banda preenchido no programa (Configurações), o ecrã de envio
+   tem o botão "Enviar por e-mail para a banda". Abre o e-mail com o ficheiro anexado e deixa o endereço da banda copiado:
+   no campo "Para", tocar e manter o dedo → "Colar". O endereço chega ao telemóvel no código QR e em cada lista de cotas.
+
+7) CORRIGIR OS DADOS DOS SÓCIOS
+   No programa, ao enviar a lista de cotas a um cobrador, aparece a lista dos sócios desse cobrador: os que têm dados
+   em falta (morada, telefone, e-mail, data de nascimento...) já vêm marcados. Marque os que o cobrador deve confirmar.
+   No telemóvel: Cotas → "Corrigir dados dos sócios" → "Corrigir" → emendar os dados com o sócio → "Guardar correção".
+   As correções seguem no mesmo ficheiro, com "Enviar para o programa" (só vão os campos que mudaram).
+   No programa: Telemóvel → Correções de dados recebidas → para cada sócio vê o valor atual e o valor novo →
+   "Aprovar correção" (o sócio é atualizado) ou "Rejeitar".
 
 TELEMÓVEL PERDIDO: Telemóvel → Telemóveis autorizados → selecione-o → "Retirar autorização".
 Os ficheiros desse telemóvel deixam de ser aceites.
