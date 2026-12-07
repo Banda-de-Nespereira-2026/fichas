@@ -59,7 +59,10 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    No programa: Telemóvel → "Enviar sócios para atualizar as fichas..." → escolher o cobrador → aparecem os sócios dele,
    todos marcados (desmarque os que não quiser). Segue no mesmo ficheiro a lista das cotas em dívida.
    (Também em "Enviar lista de cotas a um cobrador" se pode escolher sócios; aí só vêm marcados os que têm dados em falta.)
-   No telemóvel: separador Fichas (ou Cotas) → "Atualizar fichas dos sócios" → "Corrigir" → emendar os dados com o sócio → "Guardar correção".
+   No telemóvel: separador Fichas → "Fichas a corrigir" → "Corrigir". A ficha tem todos os campos da ficha do programa
+   (também tipo de sócio, data de entrada, situação, autorização de divulgação e uma fotografia nova, se quiser);
+   o telemóvel é obrigatório. Emendar com o sócio → "Guardar correção". A ficha sai de "Fichas a corrigir" e passa para
+   "Fichas por enviar" (ainda se pode abrir e alterar). Confirmada sem alterações, sai da lista e não segue nada.
    As correções seguem no mesmo ficheiro, com "Enviar para o programa" (só vão os campos que mudaram).
    No programa: Telemóvel → Correções de dados recebidas → para cada sócio vê o valor atual e o valor novo →
    "Aprovar correção" (o sócio é atualizado) ou "Rejeitar".

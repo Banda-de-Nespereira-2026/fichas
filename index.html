@@ -149,7 +149,14 @@
 
     <div id="painelFichas">
       <button class="grande primario" id="btnNova">＋ Nova ficha de sócio</button>
-      <button class="grande secundario" id="btnAtualizarFichas" hidden>✏ Atualizar fichas dos sócios</button>
+      <!-- Fichas que o programa mandou para atualizar. Depois de corrigida, a ficha sai daqui e passa para "Fichas por enviar". -->
+      <div class="cartao" id="cartaoCorrigir" hidden>
+        <h2 id="tituloCorrigir">Fichas a corrigir</h2>
+        <p class="nota" id="resumoCorrigir"></p>
+        <input id="buscaCorrigir" type="search" placeholder="Procurar sócio (nome ou número)" autocomplete="off">
+        <ul class="socios-cotas" id="listaCorrigir"></ul>
+        <p class="vazio" id="corrigirVazia" hidden>Nenhum sócio encontrado.</p>
+      </div>
       <div class="cartao">
         <h2>Fichas por enviar</h2>
         <ul class="fichas" id="lista"></ul>
@@ -192,19 +199,6 @@
       <ul class="socios-cotas" id="listaCobradas"></ul>
       <p class="vazio" id="cobradasVazia" hidden>Ainda não cobrou nenhuma cota.</p>
       <button class="grande secundario" id="btnVoltarCotas">← Voltar às cotas para cobrar</button>
-    </div>
-
-    <!-- Sócios que o programa pediu para confirmar ou corrigir os dados. -->
-    <div id="painelCorrigir" hidden>
-      <div class="cartao">
-        <h2>Atualizar fichas dos sócios</h2>
-        <p id="resumoCorrigir"></p>
-        <p class="nota">Toque em “Corrigir” para ver os dados que o programa tem e emendar o que estiver errado ou em falta.</p>
-        <input id="buscaCorrigir" type="search" placeholder="Procurar sócio (nome ou número)" autocomplete="off">
-      </div>
-      <ul class="socios-cotas" id="listaCorrigir"></ul>
-      <p class="vazio" id="corrigirVazia" hidden>Nenhum sócio encontrado.</p>
-      <button class="grande secundario" id="btnVoltarCotas2">← Voltar</button>
     </div>
 
     <button class="grande secundario" id="btnEnviar" style="margin-top:14px">📤 Enviar para o programa</button>
@@ -263,7 +257,7 @@
       </div>
       <div class="msg-erro" data-para="f_cp"></div>
 
-      <label for="f_telefone">Telemóvel <span class="opc">(opcional)</span></label>
+      <label for="f_telefone">Telemóvel <span class="opc" id="opcTelefone">(opcional)</span></label>
       <input id="f_telefone" type="tel" inputmode="tel" maxlength="20" placeholder="912 345 678">
       <div class="msg-erro" data-para="f_telefone"></div>
 
@@ -283,8 +277,18 @@
       <input id="f_nasc" type="date">
       <div class="msg-erro" data-para="f_nasc"></div>
 
+      <!-- Só na correção de uma ficha que veio do programa (os outros campos da ficha do programa). -->
+      <div id="blocoPrograma" hidden>
+        <label for="f_entrada">Data de entrada</label>
+        <input id="f_entrada" type="date">
+        <div class="msg-erro" data-para="f_entrada"></div>
+        <label for="f_situacao">Situação</label>
+        <select id="f_situacao"><option>Ativo</option><option>Inativo</option></select>
+        <p class="nota" id="infoConsent"></p>
+      </div>
+
       <div id="blocoNova">
-      <label>Fotografia <span class="opc">(opcional)</span></label>
+      <label id="rotuloFoto">Fotografia <span class="opc">(opcional)</span></label>
       <div class="foto">
         <img id="imgFoto" alt="">
         <div class="botoes">
@@ -503,21 +507,28 @@ $("btnDesligar").onclick = () => {
 };
 
 // ------------------------------------------------------------------ lista de fichas
+// Fichas por enviar: as fichas novas e as fichas de sócios já corrigidas (ainda se podem abrir e alterar).
 function desenharLista() {
   const ul = $("lista"); ul.innerHTML = "";
-  fichas.slice().sort((a, b) => b.criada.localeCompare(a.criada)).forEach(f => {
+  const item = (titulo, detalhe, abrir) => {
     const li = document.createElement("li");
     const info = document.createElement("div"); info.className = "info";
-    const nome = document.createElement("div"); nome.className = "nome"; nome.textContent = f.nome;
-    const det = document.createElement("div"); det.className = "det";
-    det.textContent = [f.numero ? "N.º " + f.numero : "", f.telefone, f.localidade, new Date(f.criada).toLocaleDateString("pt-PT")].filter(Boolean).join(" · ");
+    const nome = document.createElement("div"); nome.className = "nome"; nome.textContent = titulo;
+    const det = document.createElement("div"); det.className = "det"; det.textContent = detalhe;
     info.append(nome, det);
-    const b = document.createElement("button"); b.type = "button"; b.textContent = "Abrir";
-    b.onclick = () => abrirFicha(f.id);
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "Abrir"; b.onclick = abrir;
     li.append(info, b); ul.append(li);
+  };
+  fichas.slice().sort((a, b) => b.criada.localeCompare(a.criada)).forEach(f =>
+    item(f.nome, [f.numero ? "N.º " + f.numero : "", f.telefone, f.localidade, new Date(f.criada).toLocaleDateString("pt-PT")].filter(Boolean).join(" · "),
+         () => abrirFicha(f.id)));
+  correcoes.slice().sort((a, b) => b.criada.localeCompare(a.criada)).forEach(c => {
+    const n = Object.keys(c.novos).length;
+    item("✏ " + c.nome, `N.º ${c.numero} · ficha corrigida (${n} ${n === 1 ? "campo" : "campos"})`, () => abrirCorrecao(c.numero));
   });
-  $("contador").textContent = fichas.length;
-  $("listaVazia").hidden = fichas.length > 0;
+  const total = fichas.length + correcoes.length;
+  $("contador").textContent = total + fichasACorrigir().length;
+  $("listaVazia").hidden = total > 0;
   atualizarEnviar();
 }
 
@@ -543,19 +554,18 @@ function mostrarSeparador(qual) {
   if (qual !== "cotas") vistaCotas = "cotas";
   $("painelCotas").hidden = qual !== "cotas" || vistaCotas !== "cotas";
   $("painelCobradas").hidden = qual !== "cotas" || vistaCotas !== "cobradas";
-  $("painelCorrigir").hidden = qual !== "cotas" || vistaCotas !== "corrigir";
   try { sessionStorage.setItem("gsf_separador", qual); } catch { }
-  if (qual === "cotas") { desenharCotas(); desenharCobradas(); desenharCorrigir(); }
+  if (qual === "cotas") { desenharCotas(); desenharCobradas(); }
+  else { desenharLista(); desenharCorrigir(); }
 }
-// No separador Cotas: "cotas" (por cobrar), "cobradas" ou "corrigir" (dados dos sócios).
+// No separador Cotas: "cotas" (por cobrar) ou "cobradas".
 let vistaCotas = "cotas";
 function verVista(v) { vistaCotas = v; mostrarSeparador("cotas"); window.scrollTo(0, 0); }
+// As fichas a corrigir estão no separador Fichas.
+function verFichas() { mostrarSeparador("fichas"); window.scrollTo(0, 0); }
 $("btnVerCobradas").onclick = () => verVista("cobradas");
-let origemCorrigir = "cotas";   // de onde se abriu a lista das fichas para atualizar (para o "Voltar")
-$("btnVerCorrigir").onclick = () => { origemCorrigir = "cotas"; verVista("corrigir"); };
-$("btnAtualizarFichas").onclick = () => { origemCorrigir = "fichas"; verVista("corrigir"); };
+$("btnVerCorrigir").onclick = verFichas;
 $("btnVoltarCotas").onclick = () => verVista("cotas");
-$("btnVoltarCotas2").onclick = () => origemCorrigir === "fichas" ? mostrarSeparador("fichas") : verVista("cotas");
 $("sepFichas").onclick = () => mostrarSeparador("fichas");
 $("sepCotas").onclick = () => mostrarSeparador("cotas");
 
@@ -569,11 +579,10 @@ function desenharCotas() {
   const cobradas = pagamentos.length + ler(CHAVE_HIST, []).reduce((n, h) => n + h.cotas.length, 0);
   $("btnVerCobradas").textContent = `✔ Ver as cotas já cobradas (${cobradas})`;
   $("btnVerCobradas").hidden = cobradas === 0;
-  // Fichas dos sócios para atualizar: o botão aparece nos dois separadores (Fichas e Cotas).
-  const sociosCorrigir = listaCotas && Array.isArray(listaCotas.socios) ? listaCotas.socios : [];
-  const porConfirmar = sociosCorrigir.filter(s => !s.enviada && !correcaoDe(s.numero)).length;
-  const textoCorrigir = `✏ Atualizar fichas dos sócios (${sociosCorrigir.length}` + (porConfirmar ? `, ${porConfirmar} por confirmar)` : ")");
-  for (const id of ["btnVerCorrigir", "btnAtualizarFichas"]) { $(id).hidden = sociosCorrigir.length === 0; $(id).textContent = textoCorrigir; }
+  // Atalho para as fichas a corrigir (que estão no separador Fichas).
+  const aCorrigir = fichasACorrigir().length;
+  $("btnVerCorrigir").hidden = aCorrigir === 0;
+  $("btnVerCorrigir").textContent = `✏ Fichas a corrigir (${aCorrigir})`;
   $("semLista").hidden = !!listaCotas;
   $("comLista").hidden = !listaCotas;
   $("btnAbrirLista").textContent = listaCotas ? "📂 Abrir uma lista de cotas mais recente" : "📂 Abrir a lista de cotas recebida";
@@ -692,6 +701,10 @@ async function importarLista(ficheiro) {
         numero: Number(s.numero) || 0, nome: String(s.nome || ""), rua: String(s.rua || ""), localidade: String(s.localidade || ""),
         codPostal: String(s.codPostal || ""), locCodPostal: String(s.locCodPostal || ""), telefone: String(s.telefone || ""),
         email: String(s.email || ""), nascimentoIso: /^\d{4}-\d{2}-\d{2}$/.test(String(s.dataNascimento || "")) ? String(s.dataNascimento) : "",
+        tipo: TIPOS.includes(String(s.tipo)) ? String(s.tipo) : "Ativo",
+        entradaIso: /^\d{4}-\d{2}-\d{2}$/.test(String(s.dataEntrada || "")) ? String(s.dataEntrada) : "",
+        consentimento: s.consentimento === "Sim" ? "Sim" : "Não", dataConsentimento: String(s.dataConsentimento || ""),
+        situacao: s.situacao === "Inativo" ? "Inativo" : "Ativo",
       })).filter(s => s.numero > 0),
     };
     if (!guardar(CHAVE_LISTA, nova)) return;
@@ -819,6 +832,12 @@ function validar() {
     if (nasc > hojeISO() || nasc < "1900-01-01") { erro("f_nasc", "Data de nascimento inválida."); ok = false; }
     else if ($("f_tipo").value === "Júnior" && idade(nasc) > 12) { erro("f_tipo", "Júnior é só até aos 12 anos."); ok = false; }
   } else if ($("f_tipo").value === "Júnior") { erro("f_nasc", "Para sócio Júnior, indique a data de nascimento."); ok = false; }
+  if (modoCorrecao) {
+    // Na correção de uma ficha do programa o telemóvel é obrigatório.
+    if (!tel) { erro("f_telefone", "Indique o telemóvel do sócio (é obrigatório)."); ok = false; }
+    const ent = $("f_entrada").value;
+    if (ent && (ent > hojeISO() || ent < "1900-01-01")) { erro("f_entrada", "Data de entrada inválida."); ok = false; }
+  }
   if (!ok) { const p = document.querySelector("#form .erro"); if (p) p.scrollIntoView({ block: "center" }); }
   return ok;
 }
@@ -879,8 +898,12 @@ async function criarFicheiro(lista, pags, corrs) {
                      correcoes: (corrs || []).map(c => {
                        const campos = {};
                        for (const [k, v] of Object.entries(c.novos)) {
-                         if (k === "nascimentoIso") campos.dataNascimento = isoParaPt(v); else campos[k] = v;
+                         if (k === "nascimentoIso") campos.dataNascimento = isoParaPt(v);
+                         else if (k === "entradaIso") campos.dataEntrada = isoParaPt(v);
+                         else campos[k] = v;
                        }
+                       // O sócio autorizou agora as mensagens de divulgação: segue o texto que aceitou (prova, RGPD).
+                       if (c.novos.consentimento === "Sim") campos.textoConsentimento = textoConsentimento();
                        return { id: c.id, numero: c.numero, criada: c.criada, campos };
                      }) };
   const dados = new TextEncoder().encode(JSON.stringify(conteudo));
@@ -987,95 +1010,121 @@ function desenharCobradas() {
 function desenharHistorico() { desenharCobradas(); }
 
 // ------------------------------------------------------------------ correção dos dados dos sócios
-// Campos que o cobrador pode corrigir: nome no telemóvel → nome no programa.
+// Campos que o cobrador pode corrigir (todos os da ficha do programa): nome no telemóvel → nome no ecrã.
+// A fotografia não vem do programa: se o cobrador tirar uma, segue como fotografia nova.
 const CAMPOS_CORRIGIR = [["nome", "Nome"], ["rua", "Morada"], ["localidade", "Localidade"], ["codPostal", "Código postal"],
-                         ["locCodPostal", "Localidade do código"], ["telefone", "Telefone"], ["email", "E-mail"], ["nascimentoIso", "Data de nascimento"]];
+                         ["locCodPostal", "Localidade do código"], ["telefone", "Telemóvel"], ["email", "E-mail"], ["tipo", "Tipo de sócio"],
+                         ["nascimentoIso", "Data de nascimento"], ["entradaIso", "Data de entrada"], ["consentimento", "Consentimento"],
+                         ["situacao", "Situação"], ["foto", "Fotografia"]];
 const correcaoDe = n => correcoes.find(c => c.numero === n);
+const TIPOS = ["Ativo", "Músico", "Honorário", "Júnior"];
+// Fichas ainda por corrigir: as já corrigidas (por enviar ou enviadas) e as confirmadas sem alterações saem da lista.
+function fichasACorrigir() {
+  const socios = listaCotas && Array.isArray(listaCotas.socios) ? listaCotas.socios : [];
+  return socios.filter(s => !correcaoDe(s.numero) && !s.enviada && !s.confirmada);
+}
 function desenharCorrigir() {
   const socios = listaCotas && Array.isArray(listaCotas.socios) ? listaCotas.socios : [];
-  const porEnviar = socios.filter(s => correcaoDe(s.numero)).length;
-  const enviadas = socios.filter(s => !correcaoDe(s.numero) && s.enviada).length;
-  $("resumoCorrigir").textContent = `${socios.length} sócio(s) para confirmar os dados. Corrigidos por enviar: ${porEnviar}. Já enviados: ${enviadas}.`;
+  const falta = fichasACorrigir();
+  const feitas = socios.length - falta.length;
+  $("cartaoCorrigir").hidden = falta.length === 0;
+  $("tituloCorrigir").textContent = `Fichas a corrigir (${falta.length})`;
+  $("resumoCorrigir").textContent = "Fichas que o programa mandou para confirmar com o sócio. Toque em “Corrigir”, emende o que estiver " +
+                                    "errado ou em falta e guarde: a ficha passa para “Fichas por enviar”." + (feitas ? ` Já tratadas: ${feitas}.` : "");
   const busca = $("buscaCorrigir").value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  $("buscaCorrigir").hidden = falta.length < 6;
   const ul = $("listaCorrigir"); ul.innerHTML = "";
   let mostrados = 0;
-  for (const s of socios) {
+  for (const s of falta) {
     const chave = (s.numero + " " + s.nome).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     if (busca && !chave.includes(busca)) continue;
     mostrados++;
-    const c = correcaoDe(s.numero);
-    const d = c ? { ...s, ...c.novos } : s;
     const li = document.createElement("li");
-    const nome = document.createElement("div"); nome.className = "sc-nome"; nome.textContent = `N.º ${s.numero} · ${d.nome}`;
+    const nome = document.createElement("div"); nome.className = "sc-nome"; nome.textContent = `N.º ${s.numero} · ${s.nome}`;
     const det = document.createElement("div"); det.className = "sc-det";
-    det.textContent = [d.rua, d.localidade, (d.codPostal + " " + d.locCodPostal).trim(), d.telefone, d.email,
-                       d.nascimentoIso ? "nasc. " + isoParaPt(d.nascimentoIso) : ""].filter(Boolean).join(" · ") || "Sem dados de contacto.";
+    det.textContent = [s.rua, s.localidade, (s.codPostal + " " + s.locCodPostal).trim(), s.telefone, s.email].filter(Boolean).join(" · ") || "Sem dados de contacto.";
     const linha = document.createElement("div"); linha.className = "sc-cota";
     const estado = document.createElement("span"); estado.className = "ano";
-    const e = document.createElement("span");
-    if (c) { e.className = "estado por-enviar"; e.textContent = `✏ ${Object.keys(c.novos).length} campo(s) corrigido(s), por enviar`; }
-    else if (s.enviada) { e.className = "estado enviada"; e.textContent = "📤 Correção enviada ao programa"; }
-    else { e.textContent = "Por confirmar"; e.style.color = "var(--cinza)"; }
-    estado.append(e);
-    const b = document.createElement("button"); b.type = "button"; b.className = c ? "anular" : "recebi";
-    b.textContent = c ? "Ver / alterar" : "Corrigir"; b.onclick = () => abrirCorrecao(s.numero);
+    const emFalta = [!s.telefone && "telemóvel", !s.rua && "morada", !s.codPostal && "código postal", !s.email && "e-mail",
+                     !s.nascimentoIso && "nascimento"].filter(Boolean);
+    estado.textContent = emFalta.length ? "Falta: " + emFalta.join(", ") : "Confirmar os dados";
+    if (emFalta.length) estado.style.color = "var(--vermelho)";
+    const b = document.createElement("button"); b.type = "button"; b.className = "recebi";
+    b.textContent = "Corrigir"; b.onclick = () => abrirCorrecao(s.numero);
     linha.append(estado, b);
     li.append(nome, det, linha); ul.append(li);
   }
-  $("corrigirVazia").hidden = mostrados > 0 || socios.length === 0;
+  $("corrigirVazia").hidden = mostrados > 0 || falta.length === 0;
 }
 $("buscaCorrigir").addEventListener("input", desenharCorrigir);
 
 let modoCorrecao = null;   // número do sócio a corrigir (null = ficha nova / ficha do telemóvel)
 function modoFormulario(correcao) {
-  $("blocoTipo").hidden = $("blocoNova").hidden = !!correcao;
+  $("blocoPrograma").hidden = !correcao;
   $("notaCorrecao").hidden = !correcao;
+  $("textoInfo").hidden = !!correcao;
   $("btnDesfazerCorrecao").hidden = !(correcao && correcaoDe(modoCorrecao));
   $("f_numero").readOnly = !!correcao;
+  $("opcTelefone").textContent = correcao ? "(obrigatório)" : "(opcional)";
+  $("rotuloFoto").firstChild.textContent = correcao ? "Fotografia nova " : "Fotografia ";
   $("btnGuardarFicha").textContent = correcao ? "Guardar correção" : "Guardar ficha";
 }
 function abrirCorrecao(numero) {
-  const s = (listaCotas.socios || []).find(x => x.numero === numero);
+  const s = ((listaCotas && listaCotas.socios) || []).find(x => x.numero === numero);
   if (!s) return;
   limparErros();
   modoCorrecao = numero; emEdicao = null;
   const c = correcaoDe(numero);
   const d = c ? { ...s, ...c.novos } : s;
-  $("tituloFicha").textContent = "Corrigir dados de " + s.nome;
+  $("tituloFicha").textContent = "Corrigir a ficha de " + s.nome;
   $("f_numero").value = s.numero;
   $("f_nome").value = d.nome; $("f_rua").value = d.rua; $("f_localidade").value = d.localidade;
   $("f_cp").value = d.codPostal; $("f_loccp").value = d.locCodPostal; $("f_telefone").value = d.telefone; $("f_email").value = d.email;
+  $("f_tipo").value = d.tipo || "Ativo";
   $("f_nasc").value = d.nascimentoIso || ""; $("f_nasc").max = hojeISO();
-  $("f_tipo").value = "Ativo";
+  $("f_entrada").value = d.entradaIso || ""; $("f_entrada").max = hojeISO();
+  $("f_situacao").value = d.situacao === "Inativo" ? "Inativo" : "Ativo";
+  $("f_consent").checked = d.consentimento === "Sim";
+  $("infoConsent").textContent = s.consentimento === "Sim"
+    ? `Já autorizou as mensagens de divulgação${s.dataConsentimento ? " em " + s.dataConsentimento : ""}. Desmarque a autorização em baixo só se o sócio o pedir.`
+    : "Ainda não autorizou as mensagens de divulgação. Se o sócio quiser, leia-lhe o texto em baixo e marque a autorização.";
+  fotoAtual = d.foto || ""; mostrarFoto();
   $("btnApagarFicha").hidden = true;
   modoFormulario(true);
   mostrar("ecraFicha");
 }
 function guardarCorrecao() {
-  const s = (listaCotas.socios || []).find(x => x.numero === modoCorrecao);
+  const s = ((listaCotas && listaCotas.socios) || []).find(x => x.numero === modoCorrecao);
   if (!s) return;
   const atual = {
     nome: $("f_nome").value.trim().replace(/\s+/g, " "), rua: $("f_rua").value.trim(), localidade: $("f_localidade").value.trim(),
     codPostal: $("f_cp").value.trim(), locCodPostal: $("f_loccp").value.trim(), telefone: $("f_telefone").value.trim(),
-    email: $("f_email").value.trim(), nascimentoIso: $("f_nasc").value,
+    email: $("f_email").value.trim(), tipo: $("f_tipo").value, nascimentoIso: $("f_nasc").value, entradaIso: $("f_entrada").value,
+    consentimento: $("f_consent").checked ? "Sim" : "Não", situacao: $("f_situacao").value, foto: fotoAtual || "",
   };
   const novos = {};
   for (const [k] of CAMPOS_CORRIGIR) if ((atual[k] || "") !== (s[k] || "")) novos[k] = atual[k];
+  if (novos.foto === "") delete novos.foto;   // sem fotografia nova: fica a que o programa tem
   const outras = correcoes.filter(c => c.numero !== s.numero);
   const antiga = correcaoDe(s.numero);
-  if (Object.keys(novos).length) outras.push({ id: antiga ? antiga.id : uuid(), numero: s.numero, nome: s.nome, criada: agoraISO(), novos });
+  const n = Object.keys(novos).length;
+  if (n) outras.push({ id: antiga ? antiga.id : uuid(), numero: s.numero, nome: s.nome, criada: agoraISO(), novos });
   if (!guardar(CHAVE_CORR, outras)) return;
   correcoes = outras;
-  aviso(Object.keys(novos).length ? `Correção de ${s.nome} guardada (${Object.keys(novos).length} campo(s)).` : "Não mudou nenhum dado: não há nada a enviar.");
+  // Confirmada sem alterações: também sai da lista das fichas a corrigir (não há nada a enviar).
+  s.confirmada = n ? undefined : agoraISO();
+  guardar(CHAVE_LISTA, listaCotas);
+  aviso(n ? `Ficha de ${s.nome} corrigida (${n} ${n === 1 ? "campo" : "campos"}). Está em “Fichas por enviar”.`
+          : `Dados de ${s.nome} confirmados, sem alterações: não há nada a enviar.`);
   modoCorrecao = null; modoFormulario(false);
-  mostrar("ecraInicio"); verVista("corrigir"); atualizarEnviar();
+  mostrar("ecraInicio"); verFichas(); desenharCotas();
 }
 $("btnDesfazerCorrecao").onclick = () => {
   const c = correcaoDe(modoCorrecao);
-  if (!c || !confirm(`Desfazer a correção de ${c.nome}? Volta aos dados que vieram do programa.`)) return;
+  if (!c || !confirm(`Desfazer a correção de ${c.nome}? Volta aos dados que vieram do programa e a ficha volta para “Fichas a corrigir”.`)) return;
   correcoes = correcoes.filter(x => x.numero !== modoCorrecao); guardar(CHAVE_CORR, correcoes);
   modoCorrecao = null; modoFormulario(false);
-  aviso("Correção desfeita."); mostrar("ecraInicio"); verVista("corrigir"); atualizarEnviar();
+  aviso("Correção desfeita."); mostrar("ecraInicio"); verFichas(); desenharCotas();
 };
 
 function quantosAEnviar() {
