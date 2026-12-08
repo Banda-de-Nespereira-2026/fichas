@@ -66,6 +66,9 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    As correções seguem no mesmo ficheiro, com "Enviar para o programa" (só vão os campos que mudaram).
    No programa: Telemóvel → Correções de dados recebidas → para cada sócio vê o valor atual e o valor novo →
    "Aprovar correção" (o sócio é atualizado) ou "Rejeitar".
+   No separador Fichas, "Ver as fichas já corrigidas" mostra as fichas tratadas: "Por enviar" (ainda se podem abrir e
+   alterar), confirmadas sem alterações e "Enviada ao programa" (com a data; dos últimos 30 envios). Das enviadas só fica
+   o nome do sócio e os campos que mudaram, não os dados.
 
 8) SEM FICHEIROS: A CAIXA NA NUVEM
    No programa: Telemóvel → Telemóveis autorizados → escreva o endereço da caixa (https://....workers.dev/) →

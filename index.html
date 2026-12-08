@@ -164,6 +164,20 @@
         <ul class="fichas" id="lista"></ul>
         <p class="vazio" id="listaVazia">Ainda não há fichas.<br>Carregue em “Nova ficha de sócio”.</p>
       </div>
+      <button class="grande secundario" id="btnVerCorrigidas" hidden>✔ Ver as fichas já corrigidas</button>
+    </div>
+
+    <!-- Fichas já corrigidas: por enviar, confirmadas sem alterações e já enviadas ao programa. -->
+    <div id="painelCorrigidas" hidden>
+      <div class="cartao">
+        <h2>Fichas já corrigidas</h2>
+        <p id="resumoCorrigidas"></p>
+        <p class="nota"><span class="estado por-enviar">⏳ Por enviar</span> ainda está só neste telemóvel (pode ser aberta e alterada) ·
+          <span class="estado enviada">📤 Enviada</span> já foi enviada ao programa.</p>
+      </div>
+      <ul class="socios-cotas" id="listaCorrigidas"></ul>
+      <p class="vazio" id="corrigidasVazia" hidden>Ainda não corrigiu nenhuma ficha.</p>
+      <button class="grande secundario" id="btnVoltarFichas">← Voltar às fichas</button>
     </div>
 
     <div id="painelCotas" hidden>
@@ -366,6 +380,7 @@
 const CHAVE_CFG = "gsf_config", CHAVE_FICHAS = "gsf_fichas", CHAVE_ENVIO = "gsf_ultimo_envio";
 const CHAVE_LISTA = "gsf_lista_cotas", CHAVE_PAG = "gsf_pagamentos", CHAVE_HIST = "gsf_historico_envios";
 const CHAVE_CORR = "gsf_correcoes";
+const CHAVE_HIST_CORR = "gsf_historico_correcoes";   // fichas corrigidas já enviadas (só quem e que campos; os dados não ficam)
 let correcoes = [], enviadasCorr = [];
 const FORMAS_OMISSAO = ["Dinheiro", "MB WAY", "Transferência bancária"];
 const PREFIXO_CODIGO = "GSF1";
@@ -521,7 +536,7 @@ $("btnDesligar").onclick = () => {
   const resposta = prompt(texto, "");
   if (resposta === null) return;
   if (resposta.trim().toUpperCase() !== "DESLIGAR") { alert("Não escreveu DESLIGAR. O telemóvel continua ligado."); return; }
-  [CHAVE_CFG, CHAVE_FICHAS, CHAVE_ENVIO, CHAVE_LISTA, CHAVE_PAG, CHAVE_HIST, CHAVE_CORR].forEach(k => localStorage.removeItem(k));
+  [CHAVE_CFG, CHAVE_FICHAS, CHAVE_ENVIO, CHAVE_LISTA, CHAVE_PAG, CHAVE_HIST, CHAVE_CORR, CHAVE_HIST_CORR, CHAVE_NUVEM].forEach(k => localStorage.removeItem(k));
   cfg = null; fichas = []; pagamentos = []; correcoes = []; listaCotas = null; iniciar();
 };
 
@@ -548,6 +563,7 @@ function desenharLista() {
   const total = fichas.length + correcoes.length;
   $("contador").textContent = total + fichasACorrigir().length;
   $("listaVazia").hidden = total > 0;
+  desenharCorrigidas();
   atualizarEnviar();
 }
 
@@ -569,19 +585,25 @@ function atualizarEnviar() {
 function mostrarSeparador(qual) {
   $("sepFichas").classList.toggle("ativo", qual === "fichas");
   $("sepCotas").classList.toggle("ativo", qual === "cotas");
-  $("painelFichas").hidden = qual !== "fichas";
+  if (qual !== "fichas") vistaFichas = "fichas";
+  $("painelFichas").hidden = qual !== "fichas" || vistaFichas !== "fichas";
+  $("painelCorrigidas").hidden = qual !== "fichas" || vistaFichas !== "corrigidas";
   if (qual !== "cotas") vistaCotas = "cotas";
   $("painelCotas").hidden = qual !== "cotas" || vistaCotas !== "cotas";
   $("painelCobradas").hidden = qual !== "cotas" || vistaCotas !== "cobradas";
   try { sessionStorage.setItem("gsf_separador", qual); } catch { }
   if (qual === "cotas") { desenharCotas(); desenharCobradas(); }
-  else { desenharLista(); desenharCorrigir(); }
+  else { desenharLista(); desenharCorrigir(); desenharCorrigidas(); }
 }
+// No separador Fichas: "fichas" (as fichas e as fichas a corrigir) ou "corrigidas".
+let vistaFichas = "fichas";
 // No separador Cotas: "cotas" (por cobrar) ou "cobradas".
 let vistaCotas = "cotas";
 function verVista(v) { vistaCotas = v; mostrarSeparador("cotas"); window.scrollTo(0, 0); }
 // As fichas a corrigir estão no separador Fichas.
-function verFichas() { mostrarSeparador("fichas"); window.scrollTo(0, 0); }
+function verFichas() { vistaFichas = "fichas"; mostrarSeparador("fichas"); window.scrollTo(0, 0); }
+$("btnVerCorrigidas").onclick = () => { vistaFichas = "corrigidas"; mostrarSeparador("fichas"); window.scrollTo(0, 0); };
+$("btnVoltarFichas").onclick = verFichas;
 $("btnVerCobradas").onclick = () => verVista("cobradas");
 $("btnVerCorrigir").onclick = verFichas;
 $("btnVoltarCotas").onclick = () => verVista("cotas");
@@ -1084,6 +1106,54 @@ function desenharCorrigir() {
 }
 $("buscaCorrigir").addEventListener("input", desenharCorrigir);
 
+// Fichas já corrigidas: primeiro as que ainda estão no telemóvel (por enviar, podem ser abertas e alteradas), depois as
+// confirmadas sem alterações e por fim as já enviadas ao programa (dos últimos 30 envios), das mais recentes para as mais antigas.
+function fichasCorrigidas() {
+  const socios = listaCotas && Array.isArray(listaCotas.socios) ? listaCotas.socios : [];
+  const nomeCampo = k => (CAMPOS_CORRIGIR.find(([c]) => c === k) || [k, k])[1];
+  const porEnviar = correcoes.slice().sort((a, b) => b.criada.localeCompare(a.criada))
+    .map(c => ({ numero: c.numero, nome: c.nome, campos: Object.keys(c.novos).map(nomeCampo), quando: c.criada, tipo: "por-enviar" }));
+  const confirmadas = socios.filter(s => s.confirmada && !correcaoDe(s.numero)).sort((a, b) => b.confirmada.localeCompare(a.confirmada))
+    .map(s => ({ numero: s.numero, nome: s.nome, campos: [], quando: s.confirmada, tipo: "confirmada" }));
+  const enviadas = [];
+  ler(CHAVE_HIST_CORR, []).slice().reverse().forEach(h => h.fichas.forEach(f => enviadas.push({ ...f, quando: h.quando, tipo: "enviada" })));
+  return { porEnviar, confirmadas, enviadas };
+}
+function desenharCorrigidas() {
+  const { porEnviar, confirmadas, enviadas } = fichasCorrigidas();
+  const socios = listaCotas && Array.isArray(listaCotas.socios) ? listaCotas.socios : [];
+  const quando = iso => new Date(iso).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" });
+  const ul = $("listaCorrigidas"); ul.innerHTML = "";
+  for (const f of [...porEnviar, ...confirmadas, ...enviadas]) {
+    const li = document.createElement("li");
+    const nome = document.createElement("div"); nome.className = "sc-nome"; nome.textContent = `N.º ${f.numero} · ${f.nome || ""}`;
+    const linha = document.createElement("div"); linha.className = "sc-cota";
+    const det = document.createElement("span"); det.className = "ano";
+    det.textContent = f.campos.length ? "Corrigido: " + f.campos.join(", ") : "Dados confirmados, sem alterações";
+    linha.append(det);
+    // Ainda se pode abrir e alterar enquanto não foi enviada (e o sócio está na lista que veio do programa).
+    if (f.tipo !== "enviada" && socios.some(s => s.numero === f.numero)) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "anular"; b.textContent = "Abrir";
+      b.onclick = () => abrirCorrecao(f.numero); linha.append(b);
+    }
+    const estado = document.createElement("span");
+    estado.className = "estado " + (f.tipo === "por-enviar" ? "por-enviar" : "enviada");
+    estado.textContent = f.tipo === "por-enviar" ? "⏳ Por enviar ao programa"
+                       : f.tipo === "confirmada" ? `✔ Confirmada em ${quando(f.quando)} · nada a enviar`
+                       : `📤 Enviada ao programa em ${quando(f.quando)}`;
+    li.append(nome, linha, estado); ul.append(li);
+  }
+  const total = porEnviar.length + confirmadas.length + enviadas.length;
+  $("corrigidasVazia").hidden = total > 0;
+  const partes = [];
+  if (porEnviar.length) partes.push(`Por enviar: ${porEnviar.length}.`);
+  if (confirmadas.length) partes.push(`Confirmadas sem alterações: ${confirmadas.length}.`);
+  if (enviadas.length) partes.push(`Já enviadas: ${enviadas.length}.`);
+  $("resumoCorrigidas").textContent = partes.join(" ");
+  $("btnVerCorrigidas").textContent = `✔ Ver as fichas já corrigidas (${total})`;
+  $("btnVerCorrigidas").hidden = total === 0;
+}
+
 let modoCorrecao = null;   // número do sócio a corrigir (null = ficha nova / ficha do telemóvel)
 function modoFormulario(correcao) {
   $("blocoPrograma").hidden = !correcao;
@@ -1285,6 +1355,13 @@ function marcarEnviado(enviadasIds, enviadosPag, enviadasCorr) {
   const corrEnviadas = correcoes.filter(c => enviadasCorr.includes(c.id));
   correcoes = correcoes.filter(c => !enviadasCorr.includes(c.id));
   guardar(CHAVE_CORR, correcoes);
+  // Fica um registo das fichas corrigidas enviadas (quem e que campos mudaram, sem os dados), para o cobrador consultar.
+  if (corrEnviadas.length) {
+    const nomeCampo = k => (CAMPOS_CORRIGIR.find(([c]) => c === k) || [k, k])[1];
+    const hist = ler(CHAVE_HIST_CORR, []);
+    hist.push({ quando: agoraISO(), fichas: corrEnviadas.map(c => ({ numero: c.numero, nome: c.nome, campos: Object.keys(c.novos).map(nomeCampo) })) });
+    guardar(CHAVE_HIST_CORR, hist.slice(-30));
+  }
   if (listaCotas && listaCotas.socios && corrEnviadas.length) {
     for (const s of listaCotas.socios) if (corrEnviadas.some(c => c.numero === s.numero)) s.enviada = agoraISO();
     guardar(CHAVE_LISTA, listaCotas);
