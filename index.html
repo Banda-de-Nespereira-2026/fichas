@@ -44,6 +44,8 @@
   .secundario { background: var(--azul-claro); color: var(--azul); }
   .perigo { background: transparent; color: var(--vermelho); border: 1px solid var(--vermelho) !important; }
   button:disabled { opacity: .5; }
+  button.ligacao { display: block; margin: 0 auto 10px; padding: 8px 4px; background: none; border: 0; color: var(--azul);
+                   text-decoration: underline; font-size: 14px; cursor: pointer; }
   label { display: block; font-weight: 600; font-size: 15px; margin: 12px 0 4px; }
   label .opc { font-weight: 400; color: var(--cinza); }
   input, select { width: 100%; font-size: 17px; padding: 11px 12px; border: 1px solid var(--linha); border-radius: 10px;
@@ -167,9 +169,15 @@
     <div id="painelCotas" hidden>
       <div class="cartao" id="semLista">
         <h2>Cotas para cobrar</h2>
-        <p>Ainda não tem a lista de cotas. Peça-a ao responsável do programa: chega-lhe um ficheiro “Lista_cotas_...”.</p>
-        <p class="nota">Guarde o ficheiro no telemóvel e abra-o aqui. Em Android, com a aplicação instalada, é mais simples:
-           no e-mail (ou no WhatsApp), toque no anexo → Partilhar → “Fichas de Sócios”.</p>
+        <div id="semListaFicheiro">
+          <p>Ainda não tem a lista de cotas. Peça-a ao responsável do programa: chega-lhe um ficheiro “Lista_cotas_...”.</p>
+          <p class="nota">Guarde o ficheiro no telemóvel e abra-o aqui. Em Android, com a aplicação instalada, é mais simples:
+             no e-mail (ou no WhatsApp), toque no anexo → Partilhar → “Fichas de Sócios”.</p>
+        </div>
+        <div id="semListaNuvem" hidden>
+          <p>Ainda não tem a lista de cotas. Peça ao responsável do programa que a envie: chega sozinha a este telemóvel
+             pela nuvem, logo que houver Internet.</p>
+        </div>
       </div>
       <div id="comLista" hidden>
         <div class="cartao">
@@ -184,6 +192,7 @@
       <button class="grande secundario" id="btnVerCobradas">✔ Ver as cotas já cobradas</button>
       <button class="grande secundario" id="btnVerCorrigir" hidden>✏ Atualizar fichas dos sócios</button>
       <button class="grande secundario" id="btnAbrirLista">📂 Abrir a lista de cotas recebida</button>
+      <button class="ligacao" id="btnListaReserva" hidden>Sem Internet? Abrir uma lista recebida em ficheiro</button>
       <input id="ficheiroLista" type="file" accept=".txt,text/plain,application/json" hidden>
       <div class="msg-erro" id="erroLista"></div>
     </div>
@@ -203,7 +212,7 @@
 
     <button class="grande secundario" id="btnEnviar" style="margin-top:14px">📤 Enviar para o programa</button>
     <p class="nota" id="estadoNuvem" hidden></p>
-    <p class="nota">As fichas e as cotas recebidas ficam guardadas neste telemóvel, mesmo sem Internet, até serem enviadas.
+    <p class="nota" id="notaEnvio">As fichas e as cotas recebidas ficam guardadas neste telemóvel, mesmo sem Internet, até serem enviadas.
       Seguem num ficheiro protegido que só o programa da banda consegue abrir.</p>
     <details style="margin-top:40px;font-size:13px;color:#888">
       <summary style="cursor:pointer;list-style:none;text-align:center">⋯ opções avançadas</summary>
@@ -596,6 +605,12 @@ function desenharCotas() {
   $("semLista").hidden = !!listaCotas;
   $("comLista").hidden = !listaCotas;
   $("btnAbrirLista").textContent = listaCotas ? "📂 Abrir uma lista de cotas mais recente" : "📂 Abrir a lista de cotas recebida";
+  // Com a nuvem a lista chega sozinha: o ficheiro fica só como reserva (sem Internet), numa ligação discreta.
+  const nuvem = !!(cfg && cfg.n);
+  $("btnAbrirLista").hidden = nuvem;
+  $("btnListaReserva").hidden = !nuvem;
+  $("semListaFicheiro").hidden = nuvem;
+  $("semListaNuvem").hidden = !nuvem;
   if (!listaCotas) return;
   const falta = porCobrar();
   $("resumoCotas").textContent = `Por cobrar: ${falta.length} cota(s), ${euros(falta.reduce((s, c) => s + c.valor, 0))}. ` +
@@ -674,6 +689,7 @@ function anularRecebido(p) {
 }
 
 $("btnAbrirLista").onclick = () => $("ficheiroLista").click();
+$("btnListaReserva").onclick = () => $("ficheiroLista").click();
 $("ficheiroLista").onchange = async e => {
   const ficheiro = e.target.files && e.target.files[0];
   e.target.value = "";
@@ -1143,14 +1159,20 @@ function quantosAEnviar() {
 }
 $("btnEnviar").onclick = async () => {
   if (!fichas.length && !pagamentos.length && !correcoes.length) { if (cfg && cfg.n) sincronizarNuvem(); return; }
-  // Com a nuvem: envia logo, sem ficheiro. Só sem Internet (ou com erro) é que mostra o envio por ficheiro.
-  if (cfg && cfg.n && navigator.onLine) {
-    const b = $("btnEnviar"); b.disabled = true; const texto = b.textContent; b.textContent = "☁ A enviar...";
-    let ok = false;
-    try { clearTimeout(tempoNuvem); while (nuvemOcupada) await new Promise(r => setTimeout(r, 300)); ok = await sincronizarNuvem(); }
-    finally { b.disabled = false; b.textContent = texto; }
-    if (ok || (!fichas.length && !pagamentos.length && !correcoes.length)) return;
-    if (!confirm("Não foi possível enviar pela nuvem (" + (estadoNuvem().erro || "sem resposta") + ").\n\nEnviar em ficheiro (WhatsApp ou e-mail)?")) return;
+  // Com a nuvem: envia logo, sem ficheiro. O ficheiro fica só como reserva, se a nuvem falhar ou não houver Internet
+  // e for preciso entregar já (e só se a pessoa o pedir).
+  if (cfg && cfg.n) {
+    if (navigator.onLine) {
+      const b = $("btnEnviar"); b.disabled = true; const texto = b.textContent; b.textContent = "☁ A enviar...";
+      let ok = false;
+      try { clearTimeout(tempoNuvem); while (nuvemOcupada) await new Promise(r => setTimeout(r, 300)); ok = await sincronizarNuvem(); }
+      finally { b.disabled = false; b.textContent = texto; }
+      if (ok || (!fichas.length && !pagamentos.length && !correcoes.length)) return;
+      if (!confirm("Não foi possível enviar pela nuvem (" + (estadoNuvem().erro || "sem resposta") + ").\n" +
+                   "Fica tudo guardado e o telemóvel volta a tentar sozinho.\n\n" +
+                   "Só se precisar de entregar já: enviar em ficheiro (WhatsApp ou e-mail)?")) return;
+    } else if (!confirm("Sem Internet neste momento. Fica tudo guardado e segue sozinho para o programa logo que houver Internet.\n\n" +
+                        "Só se precisar de entregar já: enviar em ficheiro (WhatsApp ou e-mail)?")) return;
   }
   enviadasIds = fichas.map(f => f.id);
   enviadosPag = pagamentos.map(p => p.id);
@@ -1291,6 +1313,11 @@ function guardarEstadoNuvem(mudar) { try { localStorage.setItem(CHAVE_NUVEM, JSO
 function desenharNuvem() {
   const el = $("estadoNuvem");
   if (!el) return;
+  $("notaEnvio").textContent = cfg && cfg.n
+    ? "As fichas e as cotas recebidas ficam guardadas neste telemóvel, mesmo sem Internet, e seguem sozinhas para o programa " +
+      "logo que houver Internet. Vão protegidas (cifradas): só o programa da banda as consegue abrir."
+    : "As fichas e as cotas recebidas ficam guardadas neste telemóvel, mesmo sem Internet, até serem enviadas. " +
+      "Seguem num ficheiro protegido que só o programa da banda consegue abrir.";
   if (!cfg || !cfg.n) { el.hidden = true; return; }
   const s = estadoNuvem(), falta = fichas.length + pagamentos.length + correcoes.length;
   const quando = iso => iso ? new Date(iso).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) : "";

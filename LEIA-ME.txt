@@ -72,9 +72,14 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    "Ligar à nuvem". Depois, em cada telemóvel, "Mostrar o código QR" e ler o código outra vez.
    A partir daí o telemóvel recebe sozinho as listas (cotas e sócios a corrigir) e manda sozinho as fichas, as cotas
    recebidas e as correções, logo que tem Internet. Sem Internet guarda tudo e envia mais tarde. O "Enviar para o
-   programa" envia logo; só se a nuvem falhar é que oferece o envio por ficheiro.
+   programa" envia logo.
    No programa, as listas vão para a nuvem e o programa vai lá buscar sozinho o que os telemóveis enviaram (ao abrir,
    ou com "Receber dos telemóveis...").
+   Com a nuvem, os ficheiros ficam só como reserva (sem Internet, ou se a nuvem falhar):
+     - no telemóvel: "Sem Internet? Abrir uma lista recebida em ficheiro" (separador Cotas); e, ao enviar sem Internet,
+       a aplicação pergunta se é preciso entregar já em ficheiro;
+     - no programa: "Sem Internet: importar ficheiro..." nas janelas das fichas, das cotas e das correções recebidas;
+       e, se a nuvem falhar ao pôr uma lista, o programa oferece o envio por WhatsApp ou e-mail.
    Na nuvem só passa o que ia nos ficheiros, cifrado: a nuvem não consegue ler os dados e a base de dados do programa
    nunca vai para lá. O código da caixa está em Nuvem\worker.js (Cloudflare Workers, com um KV ligado com o nome CAIXA).
 
