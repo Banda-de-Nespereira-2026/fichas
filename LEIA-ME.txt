@@ -44,10 +44,11 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    para ser logo, envie primeiro tudo o que estiver por enviar e só depois desinstale a aplicação e volte a instalá-la.
    Ao receber uma cota: "Recebi" → forma de pagamento → Confirmar. Funciona sem Internet.
    A cota sai da lista das cotas para cobrar e passa para "Ver as cotas já cobradas", onde cada uma aparece
-   marcada "Por enviar" (ainda só no telemóvel; pode ser anulada) ou "Enviada ao programa" (com a data do envio).
+   marcada "Por enviar" (ainda só no telemóvel; pode ser anulada) ou "Enviada · à espera do programa" (com a data do envio).
    Para enviar: "Enviar para o programa" (segue no mesmo ficheiro que as fichas). O ecrã mostra a lista das cotas e os totais,
    e essa lista segue também como texto junto com o ficheiro (na mensagem do WhatsApp ou no e-mail).
-   Depois de enviar, as cotas ficam no telemóvel em Cotas → "Ver as cotas já cobradas", marcadas "Enviada" (últimos 30 envios).
+   Depois de enviar, as cotas ficam no telemóvel em Cotas → "Ver as cotas já cobradas", marcadas "Enviada · à espera do
+   programa", até o programa as aceitar (ver o ponto 9).
    No programa: Telemóvel → Cotas recebidas pelos cobradores → "Importar ficheiro do telemóvel" → confirmar os
    pagamentos. As linhas a vermelho têm avisos (valor diferente, cota já paga, sócio de outro cobrador...).
 
@@ -67,8 +68,17 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    No programa: Telemóvel → Correções de dados recebidas → para cada sócio vê o valor atual e o valor novo →
    "Aprovar correção" (o sócio é atualizado) ou "Rejeitar".
    No separador Fichas, "Ver as fichas já corrigidas" mostra as fichas tratadas: "Por enviar" (ainda se podem abrir e
-   alterar), confirmadas sem alterações e "Enviada ao programa" (com a data; dos últimos 30 envios). Das enviadas só fica
-   o nome do sócio e os campos que mudaram, não os dados.
+   alterar), confirmadas sem alterações e "Enviada · à espera do programa". Das enviadas só fica o nome do sócio e os
+   campos que mudaram, não os dados.
+
+9) SÓ SAI DO TELEMÓVEL DEPOIS DE O PROGRAMA DECIDIR
+   As fichas corrigidas e as cotas recebidas, depois de enviadas, ficam no telemóvel marcadas "à espera do programa".
+   Quando no programa se aprova ou rejeita a correção (Correções de dados recebidas) ou se confirma ou rejeita a cota
+   (Cotas recebidas pelos cobradores), o programa avisa o telemóvel pela nuvem e elas saem de lá; o telemóvel mostra
+   um aviso com o que foi aceite e o que não foi. Uma cota à espera não volta a aparecer nas cotas para cobrar.
+   As decisões vão cifradas (só o telemóvel as abre) e só levam o n.º do sócio, o ano da cota e a decisão.
+   Sem a nuvem, as decisões seguem dentro da próxima lista de cotas enviada a esse cobrador.
+   Precisa da caixa na nuvem atualizada (Nuvem\worker.js, versão 2).
 
 8) SEM FICHEIROS: A CAIXA NA NUVEM
    No programa: Telemóvel → Telemóveis autorizados → escreva o endereço da caixa (https://....workers.dev/) →

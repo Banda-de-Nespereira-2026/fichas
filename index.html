@@ -173,7 +173,8 @@
         <h2>Fichas já corrigidas</h2>
         <p id="resumoCorrigidas"></p>
         <p class="nota"><span class="estado por-enviar">⏳ Por enviar</span> ainda está só neste telemóvel (pode ser aberta e alterada) ·
-          <span class="estado enviada">📤 Enviada</span> já foi enviada ao programa.</p>
+          <span class="estado enviada">📤 Enviada</span> já está no programa, à espera de ser aprovada ou rejeitada.
+          Sai daqui quando o programa decidir.</p>
       </div>
       <ul class="socios-cotas" id="listaCorrigidas"></ul>
       <p class="vazio" id="corrigidasVazia" hidden>Ainda não corrigiu nenhuma ficha.</p>
@@ -217,7 +218,7 @@
         <h2>Cotas já cobradas</h2>
         <p id="resumoCobradas"></p>
         <p class="nota"><span class="estado por-enviar">⏳ Por enviar</span> ainda está só neste telemóvel ·
-          <span class="estado enviada">📤 Enviada</span> já foi enviada ao programa.</p>
+          <span class="estado enviada">📤 Enviada</span> já está no programa, à espera de ser aceite. Sai daqui quando o programa a aceitar.</p>
       </div>
       <ul class="socios-cotas" id="listaCobradas"></ul>
       <p class="vazio" id="cobradasVazia" hidden>Ainda não cobrou nenhuma cota.</p>
@@ -380,7 +381,8 @@
 const CHAVE_CFG = "gsf_config", CHAVE_FICHAS = "gsf_fichas", CHAVE_ENVIO = "gsf_ultimo_envio";
 const CHAVE_LISTA = "gsf_lista_cotas", CHAVE_PAG = "gsf_pagamentos", CHAVE_HIST = "gsf_historico_envios";
 const CHAVE_CORR = "gsf_correcoes";
-const CHAVE_HIST_CORR = "gsf_historico_correcoes";   // fichas corrigidas já enviadas (só quem e que campos; os dados não ficam)
+// Fichas corrigidas já enviadas, à espera de o programa as aprovar ou rejeitar (só quem e que campos; os dados não ficam).
+const CHAVE_HIST_CORR = "gsf_historico_correcoes";
 let correcoes = [], enviadasCorr = [];
 const FORMAS_OMISSAO = ["Dinheiro", "MB WAY", "Transferência bancária"];
 const PREFIXO_CODIGO = "GSF1";
@@ -612,12 +614,24 @@ $("sepCotas").onclick = () => mostrarSeparador("cotas");
 
 // ------------------------------------------------------------------ cotas
 const pagDe = (n, a) => pagamentos.find(p => p.numero === n && p.ano === a);
-function porCobrar() { return listaCotas ? listaCotas.cotas.filter(c => !pagDe(c.numero, c.ano)) : []; }
+// Por cobrar: as da lista que ainda não foram recebidas (nem estão enviadas à espera de o programa as aceitar).
+function porCobrar() {
+  if (!listaCotas) return [];
+  const espera = cotasEmEspera();
+  return listaCotas.cotas.filter(c => !pagDe(c.numero, c.ano) && !espera.some(p => p.numero === c.numero && p.ano === c.ano));
+}
+// Cotas enviadas ao programa e ainda sem decisão (as de há mais de 180 dias deixam de contar).
+const limiteEspera = () => new Date(Date.now() - 180 * 86400000).toISOString();
+function cotasEmEspera() {
+  const limite = limiteEspera(), r = [];
+  ler(CHAVE_HIST, []).forEach(h => { if (h && String(h.quando || "") >= limite) (h.cotas || []).forEach(p => r.push({ ...p, enviada: h.quando })); });
+  return r;
+}
 
 function desenharCotas() {
   $("contadorCotas").textContent = porCobrar().length;
   desenharCobradas();
-  const cobradas = pagamentos.length + ler(CHAVE_HIST, []).reduce((n, h) => n + h.cotas.length, 0);
+  const cobradas = pagamentos.length + cotasEmEspera().length;
   $("btnVerCobradas").textContent = `✔ Ver as cotas já cobradas (${cobradas})`;
   $("btnVerCobradas").hidden = cobradas === 0;
   // Atalho para as fichas a corrigir (que estão no separador Fichas).
@@ -760,6 +774,7 @@ async function importarLista(ficheiro, daNuvem = false) {
     const email = emailValido(l.emailBanda);
     if (email && email !== cfg.e) { cfg.e = email; guardar(CHAVE_CFG, cfg); }
     aviso(`Lista recebida: ${nova.cotas.length} cota(s) para cobrar` + (nova.socios.length ? ` e ${nova.socios.length} ficha(s) de sócios para atualizar.` : "."));
+    setTimeout(() => aplicarRespostas(l.decisoes, l.decisoesCotas), 3500);   // depois do aviso da lista
     desenharCotas(); desenharCorrigir();
     return true;
   }
@@ -1025,10 +1040,8 @@ $("btnCopiarLista").onclick = async () => {
 // Cotas já cobradas: primeiro as que ainda estão no telemóvel (por enviar, podem ser anuladas),
 // depois as que já foram enviadas ao programa (dos últimos 30 envios), das mais recentes para as mais antigas.
 function desenharCobradas() {
-  const hist = ler(CHAVE_HIST, []);
   const porEnviar = pagamentos.slice().sort((a, b) => String(b.registado).localeCompare(String(a.registado)));
-  const enviadas = [];
-  hist.slice().reverse().forEach(h => h.cotas.forEach(p => enviadas.push({ ...p, enviada: h.quando })));
+  const enviadas = cotasEmEspera().reverse();
   const ul = $("listaCobradas"); ul.innerHTML = "";
   const quando = iso => new Date(iso).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" });
   const item = (p, enviadaEm) => {
@@ -1044,7 +1057,7 @@ function desenharCobradas() {
     }
     const estado = document.createElement("span");
     estado.className = "estado " + (enviadaEm ? "enviada" : "por-enviar");
-    estado.textContent = enviadaEm ? `📤 Enviada ao programa em ${quando(enviadaEm)}` : "⏳ Por enviar ao programa";
+    estado.textContent = enviadaEm ? `📤 Enviada em ${quando(enviadaEm)} · à espera do programa` : "⏳ Por enviar ao programa";
     li.append(nome, linha, estado); ul.append(li);
   };
   porEnviar.forEach(p => item(p, null));
@@ -1052,7 +1065,7 @@ function desenharCobradas() {
   $("cobradasVazia").hidden = porEnviar.length + enviadas.length > 0;
   const partes = [];
   if (porEnviar.length) partes.push(`Por enviar: ${porEnviar.length}, ${euros(totaisCotas(porEnviar).total)}.`);
-  if (enviadas.length) partes.push(`Já enviadas: ${enviadas.length}, ${euros(totaisCotas(enviadas).total)}.`);
+  if (enviadas.length) partes.push(`Enviadas, à espera do programa: ${enviadas.length}, ${euros(totaisCotas(enviadas).total)}.`);
   $("resumoCobradas").textContent = partes.join(" ");
 }
 function desenharHistorico() { desenharCobradas(); }
@@ -1069,7 +1082,7 @@ const TIPOS = ["Ativo", "Músico", "Honorário", "Júnior"];
 // Fichas ainda por corrigir: as já corrigidas (por enviar ou enviadas) e as confirmadas sem alterações saem da lista.
 function fichasACorrigir() {
   const socios = listaCotas && Array.isArray(listaCotas.socios) ? listaCotas.socios : [];
-  return socios.filter(s => !correcaoDe(s.numero) && !s.enviada && !s.confirmada);
+  return socios.filter(s => !correcaoDe(s.numero) && !s.enviada && !s.confirmada && !aEsperar(s.numero));
 }
 function desenharCorrigir() {
   const socios = listaCotas && Array.isArray(listaCotas.socios) ? listaCotas.socios : [];
@@ -1115,9 +1128,62 @@ function fichasCorrigidas() {
     .map(c => ({ numero: c.numero, nome: c.nome, campos: Object.keys(c.novos).map(nomeCampo), quando: c.criada, tipo: "por-enviar" }));
   const confirmadas = socios.filter(s => s.confirmada && !correcaoDe(s.numero)).sort((a, b) => b.confirmada.localeCompare(a.confirmada))
     .map(s => ({ numero: s.numero, nome: s.nome, campos: [], quando: s.confirmada, tipo: "confirmada" }));
-  const enviadas = [];
-  ler(CHAVE_HIST_CORR, []).slice().reverse().forEach(h => h.fichas.forEach(f => enviadas.push({ ...f, quando: h.quando, tipo: "enviada" })));
+  const enviadas = emEspera().slice().sort((a, b) => b.enviada.localeCompare(a.enviada)).map(w => ({ ...w, quando: w.enviada, tipo: "enviada" }));
   return { porEnviar, confirmadas, enviadas };
+}
+// Fichas corrigidas enviadas e ainda sem decisão do programa. As de há mais de 180 dias deixam de contar
+// (o programa só manda as decisões dos últimos 180 dias).
+function emEspera() {
+  let v = ler(CHAVE_HIST_CORR, []);
+  if (!Array.isArray(v)) v = [];
+  // Versão 16 guardava por envio ({quando, fichas}): passa para uma ficha por linha.
+  v = v.flatMap(x => Array.isArray(x.fichas) ? x.fichas.map(f => ({ ...f, enviada: x.quando })) : [x]);
+  const limite = new Date(Date.now() - 180 * 86400000).toISOString();
+  return v.filter(w => w && w.numero && String(w.enviada || "") >= limite)
+          .map(w => ({ id: w.id || "", numero: Number(w.numero), nome: String(w.nome || ""), campos: Array.isArray(w.campos) ? w.campos : [], enviada: String(w.enviada) }));
+}
+const aEsperar = n => emEspera().some(w => w.numero === n);
+// Decisões do programa (vêm pela nuvem ou dentro de uma lista nova): as fichas corrigidas e as cotas enviadas
+// saem de "à espera do programa" e do telemóvel.
+function aplicarRespostas(decisoes, decisoesCotas) {
+  decisoes = Array.isArray(decisoes) ? decisoes : [];
+  decisoesCotas = Array.isArray(decisoesCotas) ? decisoesCotas : [];
+  const partes = [];
+  // Fichas corrigidas.
+  const espera = emEspera();
+  const decisaoDe = w => decisoes.find(d => w.id ? String(d.id).toLowerCase() === String(w.id).toLowerCase() : Number(d.numero) === w.numero);
+  const decididas = espera.filter(w => decisaoDe(w));
+  if (decididas.length) {
+    guardar(CHAVE_HIST_CORR, espera.filter(w => !decisaoDe(w)));
+    const ap = decididas.filter(w => decisaoDe(w).decisao === "aprovada"), rej = decididas.filter(w => decisaoDe(w).decisao !== "aprovada");
+    if (ap.length) partes.push(`aprovou ${ap.length} ${ap.length === 1 ? "ficha corrigida" : "fichas corrigidas"}`);
+    if (rej.length) partes.push(`rejeitou ${rej.length === 1 ? "a ficha corrigida" : "as fichas corrigidas"} de ${rej.map(w => w.nome || "n.º " + w.numero).join(", ")}`);
+  }
+  // Cotas enviadas.
+  const decisaoCota = p => decisoesCotas.find(d => p.id ? String(d.id).toLowerCase() === String(p.id).toLowerCase()
+                                                       : Number(d.numero) === p.numero && Number(d.ano) === p.ano);
+  const cotas = cotasEmEspera().filter(p => decisaoCota(p));
+  if (cotas.length) {
+    const limite = limiteEspera();
+    guardar(CHAVE_HIST, ler(CHAVE_HIST, []).filter(h => h && String(h.quando || "") >= limite)
+                          .map(h => ({ ...h, cotas: (h.cotas || []).filter(p => !decisaoCota(p)) })).filter(h => h.cotas.length));
+    const ac = cotas.filter(p => decisaoCota(p).decisao === "aprovada"), rej = cotas.filter(p => decisaoCota(p).decisao !== "aprovada");
+    if (ac.length) partes.push(`aceitou ${ac.length} ${ac.length === 1 ? "cota" : "cotas"} (${euros(totaisCotas(ac).total)})`);
+    if (rej.length) partes.push(`não aceitou ${rej.length === 1 ? "a cota" : "as cotas"} de ${rej.map(p => (p.nome || "n.º " + p.numero) + " " + p.ano).join(", ")}`);
+  }
+  if (!partes.length) return;
+  aviso("O programa " + partes.join("; ") + ".");
+  if (ecraAtual === "ecraInicio") { desenharLista(); desenharCorrigir(); desenharCotas(); }
+}
+// Abre um ficheiro cifrado do programa para este telemóvel (GS-LISTA ou GS-RESP). Dá erro se não for dele ou foi alterado.
+async function abrirCifrado(env, formato) {
+  if (!env || env.formato !== formato || env.telemovel !== cfg.id) throw new Error("Não é para este telemóvel.");
+  const chave = await crypto.subtle.importKey("raw", b64urlParaBytes(cfg.k), "AES-GCM", false, ["decrypt"]);
+  const claro = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64urlParaBytes(env.iv),
+                  additionalData: new TextEncoder().encode(formato + "-1|" + cfg.id), tagLength: 128 }, chave, b64urlParaBytes(env.dados));
+  const c = JSON.parse(new TextDecoder().decode(claro));
+  if (!c || c.formato !== formato || c.telemovel !== cfg.id) throw new Error("Conteúdo inválido.");
+  return c;
 }
 function desenharCorrigidas() {
   const { porEnviar, confirmadas, enviadas } = fichasCorrigidas();
@@ -1140,7 +1206,7 @@ function desenharCorrigidas() {
     estado.className = "estado " + (f.tipo === "por-enviar" ? "por-enviar" : "enviada");
     estado.textContent = f.tipo === "por-enviar" ? "⏳ Por enviar ao programa"
                        : f.tipo === "confirmada" ? `✔ Confirmada em ${quando(f.quando)} · nada a enviar`
-                       : `📤 Enviada ao programa em ${quando(f.quando)}`;
+                       : `📤 Enviada em ${quando(f.quando)} · à espera do programa`;
     li.append(nome, linha, estado); ul.append(li);
   }
   const total = porEnviar.length + confirmadas.length + enviadas.length;
@@ -1148,7 +1214,7 @@ function desenharCorrigidas() {
   const partes = [];
   if (porEnviar.length) partes.push(`Por enviar: ${porEnviar.length}.`);
   if (confirmadas.length) partes.push(`Confirmadas sem alterações: ${confirmadas.length}.`);
-  if (enviadas.length) partes.push(`Já enviadas: ${enviadas.length}.`);
+  if (enviadas.length) partes.push(`Enviadas, à espera do programa: ${enviadas.length}.`);
   $("resumoCorrigidas").textContent = partes.join(" ");
   $("btnVerCorrigidas").textContent = `✔ Ver as fichas já corrigidas (${total})`;
   $("btnVerCorrigidas").hidden = total === 0;
@@ -1341,11 +1407,11 @@ function marcarEnviado(enviadasIds, enviadosPag, enviadasCorr) {
   const enviados = pagamentos.filter(p => enviadosPag.includes(p.id));
   pagamentos = pagamentos.filter(p => !enviadosPag.includes(p.id));
   guardar(CHAVE_PAG, pagamentos);
-  // Fica um registo das cotas enviadas (os últimos 30 envios), para o cobrador poder consultar o que já entregou.
+  // As cotas enviadas ficam à espera de o programa as aceitar (ou não); só depois saem do telemóvel.
   if (enviados.length) {
     const hist = ler(CHAVE_HIST, []);
-    hist.push({ quando: agoraISO(), cotas: enviados.map(({ numero, nome, ano, valor, metodo, data }) => ({ numero, nome, ano, valor, metodo, data })) });
-    guardar(CHAVE_HIST, hist.slice(-30));
+    hist.push({ quando: agoraISO(), cotas: enviados.map(({ id, numero, nome, ano, valor, metodo, data }) => ({ id, numero, nome, ano, valor, metodo, data })) });
+    guardar(CHAVE_HIST, hist);
   }
   if (listaCotas && enviados.length) {
     listaCotas.cotas = listaCotas.cotas.filter(c => !enviados.some(p => p.numero === c.numero && p.ano === c.ano));
@@ -1355,12 +1421,13 @@ function marcarEnviado(enviadasIds, enviadosPag, enviadasCorr) {
   const corrEnviadas = correcoes.filter(c => enviadasCorr.includes(c.id));
   correcoes = correcoes.filter(c => !enviadasCorr.includes(c.id));
   guardar(CHAVE_CORR, correcoes);
-  // Fica um registo das fichas corrigidas enviadas (quem e que campos mudaram, sem os dados), para o cobrador consultar.
+  // As fichas corrigidas enviadas ficam à espera da decisão do programa (só quem e que campos mudaram, sem os dados).
   if (corrEnviadas.length) {
     const nomeCampo = k => (CAMPOS_CORRIGIR.find(([c]) => c === k) || [k, k])[1];
-    const hist = ler(CHAVE_HIST_CORR, []);
-    hist.push({ quando: agoraISO(), fichas: corrEnviadas.map(c => ({ numero: c.numero, nome: c.nome, campos: Object.keys(c.novos).map(nomeCampo) })) });
-    guardar(CHAVE_HIST_CORR, hist.slice(-30));
+    const quando = agoraISO();
+    const espera = emEspera().filter(w => !corrEnviadas.some(c => c.id === w.id));
+    corrEnviadas.forEach(c => espera.push({ id: c.id, numero: c.numero, nome: c.nome, campos: Object.keys(c.novos).map(nomeCampo), enviada: quando }));
+    guardar(CHAVE_HIST_CORR, espera);
   }
   if (listaCotas && listaCotas.socios && corrEnviadas.length) {
     for (const s of listaCotas.socios) if (corrEnviadas.some(c => c.numero === s.numero)) s.enviada = agoraISO();
@@ -1431,6 +1498,18 @@ async function sincronizarNuvem() {
         }
       } else if (r.status !== 200 && r.status !== 304) throw new Error("a nuvem respondeu com o erro " + r.status + ".");
     } catch (e) { tudoBem = false; guardarEstadoNuvem({ erro: "Não foi possível receber a lista: " + (e && e.message || e) }); }
+    // 1b) Decisões do programa sobre as fichas corrigidas que estão à espera. Uma caixa antiga (sem respostas) dá 404: ignora.
+    if (emEspera().length || cotasEmEspera().length) {
+      try {
+        const s = estadoNuvem();
+        const r = await pedirNuvem("respostas", { headers: s.quandoResp ? { "If-None-Match": '"' + s.quandoResp + '"' } : {} });
+        if (r.status === 200 && (r.headers.get("Content-Type") || "").startsWith("text/plain")) {
+          const c = await abrirCifrado(JSON.parse(await r.text()), "GS-RESP");
+          aplicarRespostas(c.decisoes, c.cotas);
+          guardarEstadoNuvem({ quandoResp: r.headers.get("X-Quando") || "" });
+        }
+      } catch { }
+    }
     // 2) O que está por enviar.
     if (fichas.length || pagamentos.length || correcoes.length) {
       const ids = fichas.map(f => f.id), pags = pagamentos.map(p => p.id), corr = correcoes.map(c => c.id);
