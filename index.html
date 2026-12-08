@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fichas Sócios">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://*.workers.dev">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-192.png">
 <link rel="icon" href="icone-192.png">
@@ -202,6 +202,7 @@
     </div>
 
     <button class="grande secundario" id="btnEnviar" style="margin-top:14px">📤 Enviar para o programa</button>
+    <p class="nota" id="estadoNuvem" hidden></p>
     <p class="nota">As fichas e as cotas recebidas ficam guardadas neste telemóvel, mesmo sem Internet, até serem enviadas.
       Seguem num ficheiro protegido que só o programa da banda consegue abrir.</p>
     <details style="margin-top:40px;font-size:13px;color:#888">
@@ -406,7 +407,12 @@ function aviso(texto) {
   clearTimeout(tempoToast); tempoToast = setTimeout(() => t.classList.remove("ver"), 3500);
 }
 function guardar(chave, valor) {
-  try { localStorage.setItem(chave, JSON.stringify(valor)); return true; }
+  try {
+    localStorage.setItem(chave, JSON.stringify(valor));
+    // Ficha, cota recebida ou correção guardada: com a nuvem, segue sozinha para o programa daqui a pouco.
+    if (chave === CHAVE_FICHAS || chave === CHAVE_PAG || chave === CHAVE_CORR) agendarNuvem();
+    return true;
+  }
   catch (e) { alert("O telemóvel não tem espaço para guardar mais fichas. Envie as fichas que já tem e apague-as do telemóvel."); return false; }
 }
 function ler(chave, omissao) {
@@ -434,7 +440,11 @@ function lerCodigo(texto) {
   try { c = JSON.parse(new TextDecoder().decode(b64urlParaBytes(texto.slice(PREFIXO_CODIGO.length)))); }
   catch { throw new Error("O código está incompleto ou foi mal copiado."); }
   if (!c || !c.k || !c.id || !c.b || b64urlParaBytes(c.k).length !== 32) throw new Error("O código está incompleto ou foi mal copiado.");
-  return { b: String(c.b), c: String(c.c || ""), i: Number(c.i) || 0, id: String(c.id), k: String(c.k), e: emailValido(c.e) };
+  return { b: String(c.b), c: String(c.c || ""), i: Number(c.i) || 0, id: String(c.id), k: String(c.k), e: emailValido(c.e), n: nuvemValida(c.n) };
+}
+// Endereço da caixa na nuvem (vem no código QR): só https.
+function nuvemValida(n) {
+  try { const u = new URL(String(n || "")); return u.protocol === "https:" ? u.origin + u.pathname.replace(/\/*$/, "/") : ""; } catch { return ""; }
 }
 // E-mail da banda (para onde o cobrador manda o ficheiro): vem no código QR e em cada lista de cotas.
 function emailValido(e) { e = String(e || "").trim(); return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(e) && e.length <= 100 ? e : ""; }
@@ -672,7 +682,7 @@ $("ficheiroLista").onchange = async e => {
   try { await importarLista(ficheiro); } catch (err) { $("erroLista").textContent = err.message; }
 };
 // Abre a lista de cotas (ficheiro escolhido, ou partilhado de outra aplicação). Dá erro com a explicação, se não servir.
-async function importarLista(ficheiro) {
+async function importarLista(ficheiro, daNuvem = false) {
   {
     if (ficheiro.size > 5 * 1024 * 1024) throw new Error("Este ficheiro não é uma lista de cotas.");
     let env;
@@ -689,7 +699,7 @@ async function importarLista(ficheiro) {
     } catch { throw new Error("Não foi possível abrir a lista: o ficheiro foi alterado ou a autorização deste telemóvel mudou."); }
     const l = JSON.parse(new TextDecoder().decode(claro));
     if (!l || l.formato !== "GS-LISTA" || l.telemovel !== cfg.id || !Array.isArray(l.cotas)) throw new Error("O conteúdo da lista não é válido.");
-    if (listaCotas && l.criada < listaCotas.criada && !confirm("Esta lista é mais antiga do que a que já tem. Usar mesmo assim?")) return;
+    if (!daNuvem && listaCotas && l.criada < listaCotas.criada && !confirm("Esta lista é mais antiga do que a que já tem. Usar mesmo assim?")) return;
     const nova = {
       criada: String(l.criada || agoraISO()), cobrador: String(l.cobrador || ""),
       formas: Array.isArray(l.formas) ? l.formas.map(String).slice(0, 10) : FORMAS_OMISSAO,
@@ -1131,8 +1141,17 @@ function quantosAEnviar() {
   return resumoEnvio(fichas.filter(f => enviadasIds.includes(f.id)).length, pagamentos.filter(p => enviadosPag.includes(p.id)).length,
                      correcoes.filter(c => enviadasCorr.includes(c.id)).length);
 }
-$("btnEnviar").onclick = () => {
-  if (!fichas.length && !pagamentos.length && !correcoes.length) return;
+$("btnEnviar").onclick = async () => {
+  if (!fichas.length && !pagamentos.length && !correcoes.length) { if (cfg && cfg.n) sincronizarNuvem(); return; }
+  // Com a nuvem: envia logo, sem ficheiro. Só sem Internet (ou com erro) é que mostra o envio por ficheiro.
+  if (cfg && cfg.n && navigator.onLine) {
+    const b = $("btnEnviar"); b.disabled = true; const texto = b.textContent; b.textContent = "☁ A enviar...";
+    let ok = false;
+    try { clearTimeout(tempoNuvem); while (nuvemOcupada) await new Promise(r => setTimeout(r, 300)); ok = await sincronizarNuvem(); }
+    finally { b.disabled = false; b.textContent = texto; }
+    if (ok || (!fichas.length && !pagamentos.length && !correcoes.length)) return;
+    if (!confirm("Não foi possível enviar pela nuvem (" + (estadoNuvem().erro || "sem resposta") + ").\n\nEnviar em ficheiro (WhatsApp ou e-mail)?")) return;
+  }
   enviadasIds = fichas.map(f => f.id);
   enviadosPag = pagamentos.map(p => p.id);
   enviadasCorr = correcoes.map(c => c.id);
@@ -1217,6 +1236,13 @@ function depoisDeEnviar() {
   $("caixaConfirmar").scrollIntoView({ behavior: "smooth" });
 }
 $("btnConfirmarEnvio").onclick = () => {
+  marcarEnviado(enviadasIds, enviadosPag, enviadasCorr);
+  localStorage.removeItem(CHAVE_ENVIO);
+  aviso("Enviado. Os dados enviados foram apagados do telemóvel.");
+  mostrar("ecraInicio"); desenharLista(); desenharCotas(); desenharHistorico(); desenharCorrigir();
+};
+// O que foi enviado sai do telemóvel (as cotas ficam no histórico, as correções marcadas como enviadas).
+function marcarEnviado(enviadasIds, enviadosPag, enviadasCorr) {
   fichas = fichas.filter(f => !enviadasIds.includes(f.id));
   guardar(CHAVE_FICHAS, fichas);
   // As cotas enviadas saem da lista (já não há nada a cobrar).
@@ -1241,10 +1267,87 @@ $("btnConfirmarEnvio").onclick = () => {
     for (const s of listaCotas.socios) if (corrEnviadas.some(c => c.numero === s.numero)) s.enviada = agoraISO();
     guardar(CHAVE_LISTA, listaCotas);
   }
-  localStorage.removeItem(CHAVE_ENVIO);
-  aviso("Enviado. Os dados enviados foram apagados do telemóvel.");
-  mostrar("ecraInicio"); desenharLista(); desenharCotas(); desenharHistorico(); desenharCorrigir();
-};
+}
+
+// ------------------------------------------------------------------ nuvem (sem ficheiros)
+// Com o endereço da nuvem no código QR, o telemóvel vai buscar sozinho a lista que o programa lá pôs e manda sozinho
+// as fichas, as cotas recebidas e as correções. Vai o mesmo conteúdo cifrado dos ficheiros: a nuvem não o consegue ler.
+const CHAVE_NUVEM = "gsf_nuvem";      // { etag, ultimaLista, ultimoEnvio, erro }
+let nuvemOcupada = false, tempoNuvem = 0;
+function bytesParaB64url(bytes) { return bytesParaB64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+async function senhaNuvem() {
+  const k = await crypto.subtle.importKey("raw", b64urlParaBytes(cfg.k), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return bytesParaB64url(new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("GS-NUVEM-1|" + cfg.id))));
+}
+async function pedirNuvem(caminho, opcoes = {}) {
+  const ctl = new AbortController(), limite = setTimeout(() => ctl.abort(), 60000);
+  try {
+    return await fetch(cfg.n + caminho, { ...opcoes, cache: "no-store", signal: ctl.signal,
+      headers: { ...(opcoes.headers || {}), Authorization: "Bearer T." + cfg.id + "." + await senhaNuvem() } });
+  } finally { clearTimeout(limite); }
+}
+function estadoNuvem() { return ler(CHAVE_NUVEM, {}); }
+function guardarEstadoNuvem(mudar) { try { localStorage.setItem(CHAVE_NUVEM, JSON.stringify({ ...estadoNuvem(), ...mudar })); } catch { } desenharNuvem(); }
+function desenharNuvem() {
+  const el = $("estadoNuvem");
+  if (!el) return;
+  if (!cfg || !cfg.n) { el.hidden = true; return; }
+  const s = estadoNuvem(), falta = fichas.length + pagamentos.length + correcoes.length;
+  const quando = iso => iso ? new Date(iso).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) : "";
+  el.hidden = false;
+  el.textContent = "☁ Ligado à nuvem. " +
+    (falta ? `${falta} registo(s) à espera de Internet para seguir para o programa. ` : "Está tudo enviado ao programa. ") +
+    (s.ultimaLista ? `Lista recebida em ${quando(s.ultimaLista)}.` : "") +
+    (s.erro ? " ⚠ " + s.erro : "");
+}
+function agendarNuvem() {
+  if (!cfg || !cfg.n) return;
+  clearTimeout(tempoNuvem);
+  tempoNuvem = setTimeout(() => sincronizarNuvem(), 2500);
+}
+// Vai buscar a lista nova (se houver) e envia o que estiver por enviar. Sem Internet não faz nada (tenta mais tarde).
+async function sincronizarNuvem() {
+  if (!cfg || !cfg.n || nuvemOcupada) return false;
+  if (!navigator.onLine) { desenharNuvem(); return false; }
+  nuvemOcupada = true;
+  let tudoBem = true;
+  try {
+    // 1) Lista do programa (cotas e sócios a corrigir). O ETag evita descarregá-la outra vez se não mudou.
+    try {
+      const s = estadoNuvem();
+      const r = await pedirNuvem("lista", { headers: s.etag ? { "If-None-Match": s.etag } : {} });
+      if (r.status === 401) throw new Error("este telemóvel não está autorizado na nuvem. Peça um código QR novo.");
+      if (r.status === 200 && (r.headers.get("Content-Type") || "").startsWith("text/plain")) {
+        // Só importa se for uma lista nova (a mesma lista outra vez traria de volta cotas já cobradas e enviadas).
+        const quando = r.headers.get("X-Quando") || "";
+        const texto = await r.text();
+        if (!quando || quando !== s.quando) {
+          const ok = await importarLista(new File([texto], "lista-nuvem.txt", { type: "text/plain" }), true);
+          if (ok) guardarEstadoNuvem({ etag: r.headers.get("ETag") || "", quando, ultimaLista: agoraISO() });
+        }
+      } else if (r.status !== 200 && r.status !== 304) throw new Error("a nuvem respondeu com o erro " + r.status + ".");
+    } catch (e) { tudoBem = false; guardarEstadoNuvem({ erro: "Não foi possível receber a lista: " + (e && e.message || e) }); }
+    // 2) O que está por enviar.
+    if (fichas.length || pagamentos.length || correcoes.length) {
+      const ids = fichas.map(f => f.id), pags = pagamentos.map(p => p.id), corr = correcoes.map(c => c.id);
+      try {
+        const ficheiro = await criarFicheiro(fichas.filter(f => ids.includes(f.id)), pagamentos.filter(p => pags.includes(p.id)),
+                                             correcoes.filter(c => corr.includes(c.id)));
+        const r = await pedirNuvem("enviar", { method: "POST", headers: { "Content-Type": "text/plain" }, body: await ficheiro.text() });
+        if (r.status === 401) throw new Error("este telemóvel não está autorizado na nuvem. Peça um código QR novo.");
+        if (r.status !== 201) throw new Error("a nuvem respondeu com o erro " + r.status + ".");
+        marcarEnviado(ids, pags, corr);
+        guardarEstadoNuvem({ ultimoEnvio: agoraISO() });
+        aviso("Enviado para o programa: " + resumoEnvio(ids.length, pags.length, corr.length) + ".");
+        if (ecraAtual === "ecraInicio") { desenharLista(); desenharCotas(); desenharHistorico(); desenharCorrigir(); }
+      } catch (e) { tudoBem = false; guardarEstadoNuvem({ erro: "Não foi possível enviar: " + (e && e.message || e) }); }
+    }
+    if (tudoBem) guardarEstadoNuvem({ erro: "" });
+  } finally { nuvemOcupada = false; desenharNuvem(); }
+  return tudoBem;
+}
+window.addEventListener("online", () => sincronizarNuvem());
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sincronizarNuvem(); });
 $("btnNaoEnviado").onclick = () => { mostrar("ecraInicio"); desenharLista(); };
 
 // ------------------------------------------------------------------ arranque
@@ -1279,7 +1382,9 @@ function iniciar() {
   mostrarSeparador(sep);
   desenharCotas();
   desenharHistorico();
+  desenharNuvem();
   abrirPartilhado();
+  setTimeout(() => sincronizarNuvem(), 800);
   const ultimo = ler(CHAVE_ENVIO, null);
   if (ultimo && ((ultimo.ids || []).some(id => fichas.some(f => f.id === id)) || (ultimo.pags || []).some(id => pagamentos.some(p => p.id === id)) ||
                  (ultimo.corr || []).some(id => correcoes.some(c => c.id === id)))) {
@@ -1301,6 +1406,11 @@ function iniciar() {
     const novo = lerCodigo(location.hash);
     cfg = ler(CHAVE_CFG, null); fichas = ler(CHAVE_FICHAS, []);
     if (!cfg || cfg.id !== novo.id) { cfg = novo; guardar(CHAVE_CFG, cfg); setTimeout(() => aviso("Telemóvel ligado ao programa de " + novo.b + "."), 300); }
+    else if (cfg.n !== novo.n || cfg.e !== novo.e || cfg.b !== novo.b || cfg.c !== novo.c) {
+      // O mesmo telemóvel a ler o código outra vez (por exemplo, depois de o programa se ligar à nuvem): atualiza.
+      cfg = novo; guardar(CHAVE_CFG, cfg);
+      setTimeout(() => aviso(novo.n ? "Ligado à nuvem: as listas e os envios passam a ser automáticos." : "Ligação atualizada."), 300);
+    }
   } catch (e) { setTimeout(() => alert(e.message), 300); }
   history.replaceState(null, "", location.pathname + location.search);
 })();

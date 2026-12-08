@@ -1,6 +1,6 @@
 // Guarda a aplicação no telemóvel para funcionar sem Internet.
 // Ao mudar algum ficheiro da aplicação, aumente a VERSAO para os telemóveis receberem a versão nova.
-const VERSAO = "fichas-socios-v13";
+const VERSAO = "fichas-socios-v14";
 // Ficheiro partilhado para a aplicação (por exemplo, o anexo de um e-mail no Gmail → Partilhar → Fichas de Sócios).
 // Fica guardado aqui só até a página o abrir.
 const PARTILHA = "fichas-socios-partilha";

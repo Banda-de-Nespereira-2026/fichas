@@ -67,6 +67,17 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    No programa: Telemóvel → Correções de dados recebidas → para cada sócio vê o valor atual e o valor novo →
    "Aprovar correção" (o sócio é atualizado) ou "Rejeitar".
 
+8) SEM FICHEIROS: A CAIXA NA NUVEM
+   No programa: Telemóvel → Telemóveis autorizados → escreva o endereço da caixa (https://....workers.dev/) →
+   "Ligar à nuvem". Depois, em cada telemóvel, "Mostrar o código QR" e ler o código outra vez.
+   A partir daí o telemóvel recebe sozinho as listas (cotas e sócios a corrigir) e manda sozinho as fichas, as cotas
+   recebidas e as correções, logo que tem Internet. Sem Internet guarda tudo e envia mais tarde. O "Enviar para o
+   programa" envia logo; só se a nuvem falhar é que oferece o envio por ficheiro.
+   No programa, as listas vão para a nuvem e o programa vai lá buscar sozinho o que os telemóveis enviaram (ao abrir,
+   ou com "Receber dos telemóveis...").
+   Na nuvem só passa o que ia nos ficheiros, cifrado: a nuvem não consegue ler os dados e a base de dados do programa
+   nunca vai para lá. O código da caixa está em Nuvem\worker.js (Cloudflare Workers, com um KV ligado com o nome CAIXA).
+
 TELEMÓVEL PERDIDO: Telemóvel → Telemóveis autorizados → selecione-o → "Retirar autorização".
 Os ficheiros desse telemóvel deixam de ser aceites.
 
