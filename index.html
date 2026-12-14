@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="pt-PT">
 <head>
 <meta charset="utf-8">
@@ -103,6 +103,8 @@
   .fundo-modal[hidden] { display: none; }
   [hidden] { display: none !important; }   /* "hidden" ganha sempre a regras como button.grande { display: block } */
   .modal { width: 100%; max-width: 520px; margin: 0 0 env(safe-area-inset-bottom); max-height: 90vh; overflow: auto; }
+  .nota-cobranca { white-space: pre-wrap; font: 15px/1.45 system-ui, sans-serif; background: var(--azul-claro); border-radius: 10px; padding: 12px; margin: 0 0 10px; }
+  .sc-cota button.nota-btn { background: var(--azul-claro); color: var(--azul); }
   .formas { display: grid; gap: 8px; }
   .formas label { display: flex; gap: 10px; align-items: center; font-weight: 400; margin: 0; padding: 12px; border: 1px solid var(--linha); border-radius: 10px; }
   .formas input { width: 22px; height: 22px; }
@@ -122,7 +124,7 @@
   <section class="ecra" id="ecraConfigurar">
     <div class="cartao">
       <h2>Ligar este telemóvel ao programa</h2>
-      <p>No computador, no programa <b>Gestão de Sócios</b>, abra <b>Telemóvel → Telemóveis autorizados</b> e crie um código para este telemóvel.</p>
+      <p>No computador, no programa <b>Gestão de Sócios</b>, abra <b>Configurações → Telemóveis autorizados</b> e crie um código para este telemóvel.</p>
       <p>Depois leia aqui o código QR que aparece no ecrã do computador.</p>
       <button class="grande primario" id="btnLerQr">📷 Ler o código QR</button>
       <div id="caixaCamara" hidden>
@@ -248,6 +250,21 @@
       <input id="dataRecebi" type="date">
       <button class="grande primario" id="btnConfirmarRecebi" style="margin-top:16px">✔ Confirmar</button>
       <button class="grande secundario" id="btnCancelarRecebi">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- ===================== Nota de cobrança (para mandar ao sócio) ===================== -->
+  <div class="fundo-modal" id="modalNota" hidden>
+    <div class="modal cartao" role="dialog" aria-modal="true" aria-labelledby="tituloNota">
+      <h2 id="tituloNota">Comprovativo de pagamento</h2>
+      <pre class="nota-cobranca" id="textoNota"></pre>
+      <p class="nota">Mande o comprovativo ao sócio. O WhatsApp, o e-mail e o SMS abrem já com o texto escrito: só falta carregar em enviar.</p>
+      <a class="grande primario" id="notaWhatsApp" target="_blank" rel="noopener">💬 Enviar por WhatsApp</a>
+      <a class="grande secundario" id="notaEmail">✉ Enviar por e-mail</a>
+      <a class="grande secundario" id="notaSms">📱 Enviar por SMS (só o n.º do comprovativo)</a>
+      <button class="grande secundario" id="notaPartilhar" hidden>📤 Enviar de outra forma...</button>
+      <p class="nota" id="notaSemContacto"></p>
+      <button class="grande secundario" id="btnFecharNota">Fechar</button>
     </div>
   </div>
 
@@ -381,6 +398,8 @@
 const CHAVE_CFG = "gsf_config", CHAVE_FICHAS = "gsf_fichas", CHAVE_ENVIO = "gsf_ultimo_envio";
 const CHAVE_LISTA = "gsf_lista_cotas", CHAVE_PAG = "gsf_pagamentos", CHAVE_HIST = "gsf_historico_envios";
 const CHAVE_CORR = "gsf_correcoes";
+// Contador das notas de cobrança deste telemóvel (nunca volta atrás; o programa diz qual foi o último que lá chegou).
+const CHAVE_NOTAS = "gsf_contador_notas";
 // Fichas corrigidas já enviadas, à espera de o programa as aprovar ou rejeitar (só quem e que campos; os dados não ficam).
 const CHAVE_HIST_CORR = "gsf_historico_correcoes";
 let correcoes = [], enviadasCorr = [];
@@ -711,12 +730,64 @@ $("btnConfirmarRecebi").onclick = () => {
   const forma = (document.querySelector('#formasPagamento input:checked') || {}).value || FORMAS_OMISSAO[0];
   const data = $("dataRecebi").value && $("dataRecebi").value <= hojeISO() ? $("dataRecebi").value : hojeISO();
   const novo = pagamentos.filter(p => !(p.numero === cota.numero && p.ano === cota.ano));
-  novo.push({ id: uuid(), numero: cota.numero, nome: socio.nome, ano: cota.ano, valor: cota.valor, metodo: forma, data: isoParaPt(data), registado: agoraISO() });
+  // Nota de cobrança: PREFIXO + n.º do sócio + "-" + contador (B123-0007). O contador grava-se antes da cota,
+  // para um número nunca ser usado duas vezes.
+  const contador = contadorNotas() + 1;
+  if (!guardar(CHAVE_NOTAS, contador)) return;
+  const nota = `${prefixoNotas()}${cota.numero}-${String(contador).padStart(4, "0")}`;
+  const pag = { id: uuid(), numero: cota.numero, nome: socio.nome, ano: cota.ano, valor: cota.valor, metodo: forma, data: isoParaPt(data),
+                registado: agoraISO(), nota, telefone: socio.telefone || "", email: socio.email || "" };
+  novo.push(pag);
   if (!guardar(CHAVE_PAG, novo)) return;
   pagamentos = novo;
   $("modalRecebi").hidden = true; cotaAberta = null;
-  aviso(`Cota de ${cota.ano} de ${socio.nome} marcada como recebida.`);
   desenharCotas(); atualizarEnviar();
+  abrirNota(pag);
+};
+
+// ------------------------------------------------------------------ nota de cobrança (para o sócio)
+function contadorNotas() { return Math.max(0, Math.floor(Number(ler(CHAVE_NOTAS, 0)) || 0)); }
+function prefixoNotas() { return (listaCotas && listaCotas.prefixoNota) || "B"; }
+function textoNota(p) {
+  return `${cfg.b}\nCOMPROVATIVO DE PAGAMENTO N.º ${p.nota}\n\n` +
+         `Sócio n.º ${p.numero} — ${p.nome || ""}\nCota de ${p.ano}: ${euros(p.valor)}\nForma de pagamento: ${p.metodo}\n` +
+         `Data: ${p.data}\nCobrador: ${cfg.c || ""}\n\nObrigado pelo seu apoio!`;
+}
+function textoSms(p) { return `${cfg.b}: recebemos a sua cota de ${p.ano} (${euros(p.valor)}). Comprovativo de pagamento n.º ${p.nota}. Obrigado!`; }
+// Telemóvel do sócio para o WhatsApp/SMS: só algarismos; os números portugueses (9 algarismos) levam o 351 à frente.
+function numeroInternacional(t) {
+  let d = String(t || "").replace(/[^\d+]/g, "");
+  if (d.startsWith("+")) d = d.slice(1); else if (d.startsWith("00")) d = d.slice(2);
+  d = d.replace(/\D/g, "");
+  if (d.length === 9) d = "351" + d;
+  return d.length >= 11 && d.length <= 15 ? d : "";
+}
+// Telefones fixos (2...) não recebem WhatsApp nem SMS.
+function eTelemovel(d) { return d.startsWith("3519") || (d && !d.startsWith("351")); }
+let notaAberta = null;
+function abrirNota(p) {
+  notaAberta = p;
+  // Contactos do sócio: os que ficaram na cota, ou os da lista atual (cotas antigas, de antes desta versão).
+  const daLista = listaCotas ? listaCotas.cotas.find(c => c.numero === p.numero) || {} : {};
+  const tel = numeroInternacional(p.telefone || daLista.telefone), email = p.email || daLista.email || "";
+  const movel = tel && eTelemovel(tel);
+  $("textoNota").textContent = textoNota(p);
+  const ligar = (id, href) => { const a = $(id); a.hidden = !href; if (href) a.href = href; };
+  ligar("notaWhatsApp", movel ? `https://wa.me/${tel}?text=${encodeURIComponent(textoNota(p))}` : "");
+  ligar("notaEmail", email ? `mailto:${email}?subject=${encodeURIComponent("Comprovativo de pagamento n.º " + p.nota + " — " + cfg.b)}&body=${encodeURIComponent(textoNota(p))}` : "");
+  ligar("notaSms", movel ? `sms:+${tel}?body=${encodeURIComponent(textoSms(p))}` : "");
+  $("notaPartilhar").hidden = !navigator.share;
+  const falta = [];
+  if (!movel) falta.push("telemóvel");
+  if (!email) falta.push("e-mail");
+  $("notaSemContacto").textContent = falta.length ? `Este sócio não tem ${falta.join(" nem ")} na ficha.` +
+    (falta.length === 2 ? " Pode dizer-lhe o n.º do comprovativo ou enviá-lo de outra forma." : "") : "";
+  $("modalNota").hidden = false;
+}
+$("btnFecharNota").onclick = () => { $("modalNota").hidden = true; notaAberta = null; };
+$("notaPartilhar").onclick = async () => {
+  if (!notaAberta) return;
+  try { await navigator.share({ title: "Comprovativo de pagamento n.º " + notaAberta.nota, text: textoNota(notaAberta) }); } catch { }
 };
 function anularRecebido(p) {
   if (!confirm(`Anular a cota de ${p.ano} de ${p.nome} (${euros(p.valor)})? Volta a ficar por cobrar.`)) return;
@@ -756,8 +827,10 @@ async function importarLista(ficheiro, daNuvem = false) {
       criada: String(l.criada || agoraISO()), cobrador: String(l.cobrador || ""),
       formas: Array.isArray(l.formas) ? l.formas.map(String).slice(0, 10) : FORMAS_OMISSAO,
       cotas: l.cotas.map(c => ({ numero: Number(c.numero) || 0, nome: String(c.nome || ""), rua: String(c.rua || ""), localidade: String(c.localidade || ""),
-                                 telefone: String(c.telefone || ""), ano: Number(c.ano) || 0, valor: Number(c.valor) || 0 }))
+                                 telefone: String(c.telefone || ""), email: emailValido(c.email), ano: Number(c.ano) || 0, valor: Number(c.valor) || 0 }))
                     .filter(c => c.numero > 0 && c.ano > 0),
+      // Prefixo das notas de cobrança dos telemóveis (B), dado pelo programa.
+      prefixoNota: /^[A-Z]{1,3}$/.test(String(l.prefixoNota || "")) ? String(l.prefixoNota) : (listaCotas && listaCotas.prefixoNota) || "B",
       // Sócios para confirmar/corrigir os dados (podem não vir: listas antigas ou sem pedidos de correção).
       socios: (Array.isArray(l.socios) ? l.socios : []).map(s => ({
         numero: Number(s.numero) || 0, nome: String(s.nome || ""), rua: String(s.rua || ""), localidade: String(s.localidade || ""),
@@ -771,6 +844,9 @@ async function importarLista(ficheiro, daNuvem = false) {
     };
     if (!guardar(CHAVE_LISTA, nova)) return;
     listaCotas = nova;
+    // O contador das notas continua depois da última que o programa já recebeu (por exemplo, telemóvel reposto).
+    const ultima = Math.max(0, Math.floor(Number(l.ultimaNota) || 0));
+    if (ultima > contadorNotas()) guardar(CHAVE_NOTAS, ultima);
     const email = emailValido(l.emailBanda);
     if (email && email !== cfg.e) { cfg.e = email; guardar(CHAVE_CFG, cfg); }
     aviso(`Lista recebida: ${nova.cotas.length} cota(s) para cobrar` + (nova.socios.length ? ` e ${nova.socios.length} ficha(s) de sócios para atualizar.` : "."));
@@ -956,7 +1032,7 @@ async function criarFicheiro(lista, pags, corrs) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const conteudo = { formato: "GS-FICHAS", versao: 1, telemovel: cfg.id, cobrador: cfg.c, cobradorId: cfg.i, criado: agoraISO(),
                      fichas: lista.map(({ nascimentoIso, ...f }) => f),
-                     pagamentos: (pags || []).map(p => ({ id: p.id, numero: p.numero, ano: p.ano, valor: p.valor, metodo: p.metodo, data: p.data })),
+                     pagamentos: (pags || []).map(p => ({ id: p.id, numero: p.numero, ano: p.ano, valor: p.valor, metodo: p.metodo, data: p.data, nota: p.nota || "" })),
                      // Correções de dados: só os campos que mudaram (a data de nascimento vai em dd/mm/aaaa, como no programa).
                      correcoes: (corrs || []).map(c => {
                        const campos = {};
@@ -1009,7 +1085,7 @@ function totaisCotas(pags) {
   pags.forEach(p => { total += Number(p.valor || 0); porForma[p.metodo] = (porForma[p.metodo] || 0) + Number(p.valor || 0); });
   return { total, porForma };
 }
-function linhaCota(p) { return `Nº ${p.numero} ${p.nome || ""} — ${p.ano} — ${euros(p.valor)} — ${p.metodo} (${p.data})`; }
+function linhaCota(p) { return `Nº ${p.numero} ${p.nome || ""} — ${p.ano} — ${euros(p.valor)} — ${p.metodo} (${p.data})` + (p.nota ? ` — comprovativo ${p.nota}` : ""); }
 function textoTotais(pags) {
   const t = totaisCotas(pags);
   const formas = Object.entries(t.porForma).map(([f, v]) => `${f} ${euros(v)}`).join("; ");
@@ -1048,9 +1124,15 @@ function desenharCobradas() {
     const li = document.createElement("li");
     const nome = document.createElement("div"); nome.className = "sc-nome"; nome.textContent = `N.º ${p.numero} · ${p.nome || ""}`;
     const linha = document.createElement("div"); linha.className = "sc-cota recebida";
-    const ano = document.createElement("span"); ano.className = "ano"; ano.textContent = `Cota ${p.ano} ✔ ${p.metodo}, ${p.data}`;
+    const ano = document.createElement("span"); ano.className = "ano";
+    ano.textContent = `Cota ${p.ano} ✔ ${p.metodo}, ${p.data}` + (p.nota ? ` · comprovativo ${p.nota}` : "");
     const valor = document.createElement("span"); valor.className = "valor"; valor.textContent = euros(p.valor);
     linha.append(ano, valor);
+    if (p.nota) {
+      // Voltar a mandar a nota de cobrança ao sócio.
+      const n = document.createElement("button"); n.type = "button"; n.className = "nota-btn"; n.textContent = "Comprovativo";
+      n.onclick = () => abrirNota(p); linha.append(n);
+    }
     if (!enviadaEm) {
       const b = document.createElement("button"); b.type = "button"; b.className = "anular"; b.textContent = "Anular";
       b.onclick = () => anularRecebido(p); linha.append(b);
@@ -1410,7 +1492,9 @@ function marcarEnviado(enviadasIds, enviadosPag, enviadasCorr) {
   // As cotas enviadas ficam à espera de o programa as aceitar (ou não); só depois saem do telemóvel.
   if (enviados.length) {
     const hist = ler(CHAVE_HIST, []);
-    hist.push({ quando: agoraISO(), cotas: enviados.map(({ id, numero, nome, ano, valor, metodo, data }) => ({ id, numero, nome, ano, valor, metodo, data })) });
+    // A nota e os contactos ficam, para ainda se poder mandar a nota ao sócio depois de enviada a cota ao programa.
+    hist.push({ quando: agoraISO(), cotas: enviados.map(({ id, numero, nome, ano, valor, metodo, data, nota, telefone, email }) =>
+                                                         ({ id, numero, nome, ano, valor, metodo, data, nota, telefone, email })) });
     guardar(CHAVE_HIST, hist);
   }
   if (listaCotas && enviados.length) {

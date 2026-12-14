@@ -15,7 +15,7 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    Os ficheiros da aplicação NÃO têm dados de sócios nem chaves: podem ser públicos.
 
 2) NO PROGRAMA (computador)
-   Telemóvel → Telemóveis autorizados:
+   Configurações → Telemóveis autorizados:
      - escreva o endereço da aplicação e carregue em "Gravar endereço";
      - "Autorizar um telemóvel novo..." → escolha de quem é → aparece um código QR.
 
@@ -71,6 +71,15 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    alterar), confirmadas sem alterações e "Enviada · à espera do programa". Das enviadas só fica o nome do sócio e os
    campos que mudaram, não os dados.
 
+8) COMPROVATIVO DE PAGAMENTO PARA O SÓCIO
+   Ao carregar em "Recibi" → "Confirmar", o telemóvel passa um comprovativo de pagamento numerado: prefixo do telemóvel
+   (B) + n.º do sócio + contador, por exemplo B123-0003. Aparece o comprovativo com os
+   botões "Enviar por WhatsApp", "Enviar por e-mail" e "Enviar por SMS" (o SMS leva só o n.º do comprovativo): abrem já com o
+   texto escrito, falta só carregar em enviar. Só aparecem os botões para os contactos que o sócio tem na ficha.
+   Para voltar a mandar o comprovativo: "Ver as cotas já cobradas" → botão "Comprovativo".
+   O contador nunca volta atrás. O prefixo vem do programa com a lista de cotas
+   (programa: Configurações → Numeração dos comprovativos de pagamento).
+
 9) SÓ SAI DO TELEMÓVEL DEPOIS DE O PROGRAMA DECIDIR
    As fichas corrigidas e as cotas recebidas, depois de enviadas, ficam no telemóvel marcadas "à espera do programa".
    Quando no programa se aprova ou rejeita a correção (Correções de dados recebidas) ou se confirma ou rejeita a cota
@@ -81,7 +90,7 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    Precisa da caixa na nuvem atualizada (Nuvem\worker.js, versão 2).
 
 8) SEM FICHEIROS: A CAIXA NA NUVEM
-   No programa: Telemóvel → Telemóveis autorizados → escreva o endereço da caixa (https://....workers.dev/) →
+   No programa: Configurações → Telemóveis autorizados → escreva o endereço da caixa (https://....workers.dev/) →
    "Ligar à nuvem". Depois, em cada telemóvel, "Mostrar o código QR" e ler o código outra vez.
    A partir daí o telemóvel recebe sozinho as listas (cotas e sócios a corrigir) e manda sozinho as fichas, as cotas
    recebidas e as correções, logo que tem Internet. Sem Internet guarda tudo e envia mais tarde. O "Enviar para o
@@ -96,7 +105,7 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    Na nuvem só passa o que ia nos ficheiros, cifrado: a nuvem não consegue ler os dados e a base de dados do programa
    nunca vai para lá. O código da caixa está em Nuvem\worker.js (Cloudflare Workers, com um KV ligado com o nome CAIXA).
 
-TELEMÓVEL PERDIDO: Telemóvel → Telemóveis autorizados → selecione-o → "Retirar autorização".
+TELEMÓVEL PERDIDO: Configurações → Telemóveis autorizados → selecione-o → "Retirar autorização".
 Os ficheiros desse telemóvel deixam de ser aceites.
 
 ATUALIZAR A APLICAÇÃO: depois de mudar algum ficheiro, aumente a VERSAO no início do sw.js
