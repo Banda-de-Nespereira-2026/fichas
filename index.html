@@ -1537,11 +1537,24 @@ function emEspera() {
 const aEsperar = n => emEspera().some(w => w.numero === n);
 // Decisões do programa (vêm pela nuvem ou dentro de uma lista nova): as fichas corrigidas e as cotas enviadas
 // saem de "à espera do programa" e do telemóvel.
-function aplicarRespostas(decisoes, decisoesCotas, decisoesEntregas) {
+function aplicarRespostas(decisoes, decisoesCotas, decisoesEntregas, pagas) {
   decisoes = Array.isArray(decisoes) ? decisoes : [];
   decisoesCotas = Array.isArray(decisoesCotas) ? decisoesCotas : [];
   decisoesEntregas = Array.isArray(decisoesEntregas) ? decisoesEntregas : [];
+  pagas = Array.isArray(pagas) ? pagas : [];
   const partes = [];
+  // Cotas já pagas no programa (por exemplo, diretamente ao tesoureiro): saem da lista das cotas para cobrar.
+  if (pagas.length && listaCotas && Array.isArray(listaCotas.cotas)) {
+    const paga = c => pagas.some(p => Number(p.numero) === Number(c.numero) && Number(p.ano) === Number(c.ano));
+    const visiveis = porCobrar().filter(paga);
+    const antes = listaCotas.cotas.length;
+    listaCotas.cotas = listaCotas.cotas.filter(c => !paga(c));
+    if (listaCotas.cotas.length !== antes) guardar(CHAVE_LISTA, listaCotas);
+    if (visiveis.length)
+      partes.push(`registou ${visiveis.length === 1 ? "como paga a cota" : "como pagas as cotas"} de ` +
+                  visiveis.map(c => (c.nome || "n.º " + c.numero) + " " + c.ano).join(", ") +
+                  ` (${visiveis.length === 1 ? "saiu" : "saíram"} da lista para cobrar)`);
+  }
   // Entregas de dinheiro ao tesoureiro: as aceites passam a descontar na conta; as rejeitadas saem.
   const decisaoEnt = e => decisoesEntregas.find(d => String(d.id).toLowerCase() === String(e.id).toLowerCase());
   const entDecididas = entregasEmEspera().filter(e => decisaoEnt(e));
@@ -1913,14 +1926,15 @@ async function sincronizarNuvem() {
         }
       } else if (r.status !== 200 && r.status !== 304) throw new Error("a nuvem respondeu com o erro " + r.status + ".");
     } catch (e) { tudoBem = false; guardarEstadoNuvem({ erro: "Não foi possível receber a lista: " + (e && e.message || e) }); }
-    // 1b) Decisões do programa sobre as fichas corrigidas que estão à espera. Uma caixa antiga (sem respostas) dá 404: ignora.
-    if (emEspera().length || cotasEmEspera().length || entregasEmEspera().length) {
+    // 1b) Decisões do programa sobre o que está à espera, e as cotas pagas diretamente ao tesoureiro (saem da lista para
+    //     cobrar). Uma caixa antiga (sem respostas) dá 404: ignora. Se nada mudou, a nuvem responde 304 (não descarrega nada).
+    if (emEspera().length || cotasEmEspera().length || entregasEmEspera().length || (listaCotas && (listaCotas.cotas || []).length)) {
       try {
         const s = estadoNuvem();
         const r = await pedirNuvem("respostas", { headers: s.quandoResp ? { "If-None-Match": '"' + s.quandoResp + '"' } : {} });
         if (r.status === 200 && (r.headers.get("Content-Type") || "").startsWith("text/plain")) {
           const c = await abrirCifrado(JSON.parse(await r.text()), "GS-RESP");
-          aplicarRespostas(c.decisoes, c.cotas, c.entregas);
+          aplicarRespostas(c.decisoes, c.cotas, c.entregas, c.pagas);
           guardarEstadoNuvem({ quandoResp: r.headers.get("X-Quando") || "" });
         }
       } catch { }

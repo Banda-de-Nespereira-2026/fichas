@@ -99,6 +99,8 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    um aviso com o que foi aceite e o que não foi. Uma cota à espera não volta a aparecer nas cotas para cobrar.
    As decisões vão cifradas (só o telemóvel as abre) e só levam o n.º do sócio, o ano da cota e a decisão.
    Sem a nuvem, as decisões seguem dentro da próxima lista de cotas enviada a esse cobrador.
+   Se uma cota for paga diretamente ao tesoureiro (no programa), com a nuvem ela sai sozinha da lista das cotas para
+   cobrar do telemóvel do cobrador, com um aviso. Sem a nuvem, sai quando chegar a próxima lista de cotas.
    Precisa da caixa na nuvem atualizada (Nuvem\worker.js, versão 2).
 
 8) SEM FICHEIROS: A CAIXA NA NUVEM
