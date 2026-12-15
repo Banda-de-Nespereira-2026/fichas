@@ -242,26 +242,20 @@
       <button class="grande secundario" id="btnVoltarCotas">← Voltar às cotas para cobrar</button>
     </div>
 
-    <!-- Conta corrente do cobrador: o que o programa já confirmou e o que ainda falta confirmar. -->
+    <!-- Conta corrente do cobrador, feita neste telemóvel: cada cota cobrada em dinheiro soma; cada entrega ao
+         tesoureiro desconta (quando ele a aceitar no programa). -->
     <div id="painelConta" hidden>
       <div class="cartao conta-resumo">
         <h2>A minha conta corrente</h2>
         <div class="mbway-rotulo">Dinheiro da banda em seu poder</div>
         <div class="mbway-grande" id="contaSaldo"></div>
-        <p id="contaDetalhe" style="margin:4px 0"></p>
-        <p class="nota" id="contaData"></p>
+        <p class="nota" id="contaDetalhe" style="margin:4px 0"></p>
       </div>
-      <button class="grande primario" id="btnNovaEntrega" type="button">💶 Registar entrega de dinheiro à banda</button>
-      <h3 class="titulo-lista" id="tituloEntregas">Entregas à banda por aceitar</h3>
-      <ul class="socios-cotas" id="listaEntregas"></ul>
-      <p class="nota" id="notaEntregas">O dinheiro em seu poder só desce quando o tesoureiro aceitar a entrega no programa.</p>
-      <h3 class="titulo-lista" id="tituloContaEspera">Ainda por confirmar no programa</h3>
-      <ul class="socios-cotas" id="listaContaEspera"></ul>
-      <h3 class="titulo-lista">Confirmado no programa</h3>
+      <button class="grande primario" id="btnNovaEntrega" type="button">💶 Entreguei dinheiro ao tesoureiro</button>
       <ul class="socios-cotas" id="listaConta"></ul>
-      <p class="vazio" id="contaVazia" hidden>Ainda não há movimentos confirmados no programa.</p>
-      <p class="nota">As cotas pagas por MB WAY ou transferência aparecem na lista, mas não contam para o dinheiro em seu poder:
-        esse dinheiro vai direto para a banda.</p>
+      <p class="vazio" id="contaVazia" hidden>Ainda não cobrou nenhuma cota em dinheiro.</p>
+      <p class="nota">Só as cotas recebidas em dinheiro somam (o MB WAY e a transferência vão direto para a banda).
+        A entrega só desconta quando o tesoureiro a aceitar.</p>
       <button class="grande secundario" id="btnVoltarConta">← Voltar às cotas para cobrar</button>
     </div>
 
@@ -650,7 +644,7 @@ $("btnDesligar").onclick = () => {
   const resposta = prompt(texto, "");
   if (resposta === null) return;
   if (resposta.trim().toUpperCase() !== "DESLIGAR") { alert("Não escreveu DESLIGAR. O telemóvel continua ligado."); return; }
-  [CHAVE_CFG, CHAVE_FICHAS, CHAVE_ENVIO, CHAVE_LISTA, CHAVE_PAG, CHAVE_HIST, CHAVE_CORR, CHAVE_HIST_CORR, CHAVE_NUVEM, CHAVE_ENT].forEach(k => localStorage.removeItem(k));
+  [CHAVE_CFG, CHAVE_FICHAS, CHAVE_ENVIO, CHAVE_LISTA, CHAVE_PAG, CHAVE_HIST, CHAVE_CORR, CHAVE_HIST_CORR, CHAVE_NUVEM, CHAVE_ENT, CHAVE_CONTA].forEach(k => localStorage.removeItem(k));
   cfg = null; fichas = []; pagamentos = []; correcoes = []; entregas = []; listaCotas = null; iniciar();
 };
 
@@ -751,7 +745,7 @@ function desenharCotas() {
   $("btnVerCobradas").textContent = `✔ Ver as cotas já cobradas (${cobradas})`;
   $("btnVerCobradas").hidden = cobradas === 0;
   // Qualquer cobrador pode abrir a conta corrente (é lá que regista as entregas de dinheiro à banda).
-  $("btnVerConta").hidden = !(cfg && cfg.i > 0) && !(listaCotas && listaCotas.conta) && cobradas === 0 && !entregas.length;
+  $("btnVerConta").hidden = !(cfg && cfg.i > 0) && cobradas === 0 && !entregas.length;
   // Atalho para as fichas a corrigir (que estão no separador Fichas).
   const aCorrigir = fichasACorrigir().length;
   $("btnVerCorrigir").hidden = aCorrigir === 0;
@@ -767,8 +761,7 @@ function desenharCotas() {
   $("semListaNuvem").hidden = !nuvem;
   if (!listaCotas) return;
   const falta = porCobrar();
-  $("resumoCotas").textContent = `Por cobrar: ${falta.length} cota(s), ${euros(falta.reduce((s, c) => s + c.valor, 0))}. ` +
-    `Recebidas por enviar: ${pagamentos.length}, ${euros(pagamentos.reduce((s, p) => s + p.valor, 0))}.`;
+  $("resumoCotas").textContent = `Por cobrar: ${falta.length} cota(s).` + (pagamentos.length ? ` Recebidas por enviar: ${pagamentos.length}.` : "");
   $("dataLista").textContent = "Lista de " + new Date(listaCotas.criada).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) +
                                (listaCotas.cobrador ? " · " + listaCotas.cobrador : "");
   const busca = $("buscaCotas").value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -879,7 +872,12 @@ $("btnConfirmarRecebi").onclick = () => {
                 registado: agoraISO(), nota, referencia, telefone: socio.telefone || "", email: socio.email || "" };
   novo.push(pag);
   if (!guardar(CHAVE_PAG, novo)) return;
+  // Se a mesma cota já estava registada (foi alterada), sai da conta a antiga.
+  pagamentos.filter(p => p.numero === cota.numero && p.ano === cota.ano).forEach(p => contaTirar(p.id));
   pagamentos = novo;
+  // Recebida em dinheiro: soma na conta do cobrador.
+  if (eDinheiro(forma)) contaJuntar({ id: pag.id, tipo: "cota", data: pag.data, valor: Number(pag.valor || 0),
+                                      numero: pag.numero, nome: pag.nome, ano: pag.ano, metodo: forma });
   $("modalRecebi").hidden = true; cotaAberta = null;
   desenharCotas(); atualizarEnviar();
   abrirNota(pag);
@@ -932,6 +930,7 @@ $("notaPartilhar").onclick = async () => {
 function anularRecebido(p) {
   if (!confirm(`Anular a cota de ${p.ano} de ${p.nome} (${euros(p.valor)})? Volta a ficar por cobrar.`)) return;
   pagamentos = pagamentos.filter(x => x.id !== p.id); guardar(CHAVE_PAG, pagamentos);
+  contaTirar(p.id);
   desenharCotas(); atualizarEnviar();
 }
 
@@ -973,8 +972,6 @@ async function importarLista(ficheiro, daNuvem = false) {
       prefixoNota: /^[A-Z]{1,3}$/.test(String(l.prefixoNota || "")) ? String(l.prefixoNota) : (listaCotas && listaCotas.prefixoNota) || "B",
       // N.º MB WAY da banda (para o sócio pagar); só algarismos, espaços e o +.
       mbway: String(l.mbway || "").replace(/[^\d+ ]/g, "").trim().slice(0, 20),
-      // Conta corrente do cobrador, tal como está no programa (pode não vir: listas antigas).
-      conta: lerConta(l.conta),
       // Sócios para confirmar/corrigir os dados (podem não vir: listas antigas ou sem pedidos de correção).
       socios: (Array.isArray(l.socios) ? l.socios : []).map(s => ({
         numero: Number(s.numero) || 0, nome: String(s.nome || ""), rua: String(s.rua || ""), localidade: String(s.localidade || ""),
@@ -1299,22 +1296,46 @@ function desenharCobradas() {
 }
 function desenharHistorico() { desenharCobradas(); }
 
-// ------------------------------------------------------------------ conta corrente do cobrador
-// Vem do programa na lista de cotas: saldo (dinheiro da banda em poder do cobrador), totais e os movimentos confirmados.
-function lerConta(c) {
-  if (!c || typeof c !== "object") return null;
-  const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
-  return {
-    cobrado: n(c.cobrado), entregue: n(c.entregue), saldo: n(c.saldo),
-    movimentos: (Array.isArray(c.movimentos) ? c.movimentos : []).slice(-200).map(m => ({
-      data: /^\d{4}-\d{2}-\d{2}/.test(String(m.data || "")) ? String(m.data).slice(0, 10) : "",
-      tipo: m.tipo === "entrega" ? "entrega" : "cobranca",
-      numero: Math.floor(n(m.numero)), nome: String(m.nome || "").slice(0, 120), ano: Math.floor(n(m.ano)),
-      valor: n(m.valor), metodo: String(m.metodo || "").slice(0, 40), anulado: !!m.anulado, saldo: n(m.saldo),
-    })),
-  };
-}
+// ------------------------------------------------------------------ conta corrente do cobrador (só neste telemóvel)
+// { anterior, movs: [{ id, tipo: "cota"|"entrega", data (dd/mm/aaaa), valor, numero, nome, ano, metodo }] }
+// Cada cota cobrada em dinheiro soma; cada entrega aceite pelo tesoureiro desconta. As entregas ainda por aceitar
+// estão em "entregas" e não descontam. "anterior" guarda o saldo dos movimentos mais antigos, quando a lista fica grande.
+const CHAVE_CONTA = "gsf_conta";
 const emDinheiro = p => eDinheiro(p.metodo);
+function lerContaLocal() {
+  let c = ler(CHAVE_CONTA, null);
+  if (!c || !Array.isArray(c.movs)) {
+    // Primeira vez: começa com as cotas em dinheiro que ainda estão neste telemóvel (por enviar e à espera do programa).
+    const cotas = pagamentos.concat(cotasEmEspera()).filter(emDinheiro);
+    c = { anterior: 0, movs: cotas.map(p => ({ id: p.id, tipo: "cota", data: p.data, valor: Number(p.valor || 0),
+                                               numero: p.numero, nome: p.nome || "", ano: p.ano, metodo: p.metodo })) };
+    guardar(CHAVE_CONTA, c);
+  }
+  return c;
+}
+function guardarConta(c) {
+  // Guarda os últimos 300 movimentos; os mais antigos passam para o saldo anterior.
+  while (c.movs.length > 300) {
+    const m = c.movs.shift();
+    c.anterior += m.tipo === "entrega" ? -m.valor : m.valor;
+  }
+  guardar(CHAVE_CONTA, c);
+}
+function contaJuntar(mov) {
+  const c = lerContaLocal();
+  if (c.movs.some(m => m.id === mov.id)) return;
+  c.movs.push(mov); guardarConta(c);
+}
+function contaTirar(id) {
+  const c = lerContaLocal();
+  const n = c.movs.length;
+  c.movs = c.movs.filter(m => m.id !== id);
+  if (c.movs.length !== n) guardarConta(c);
+}
+function saldoConta() {
+  const c = lerContaLocal();
+  return Math.round((c.anterior + c.movs.reduce((s, m) => s + (m.tipo === "entrega" ? -m.valor : m.valor), 0)) * 100) / 100;
+}
 
 // ---- Entregas de dinheiro à banda (em mão, MB WAY ou transferência). Só descem o saldo quando o tesoureiro as aceitar.
 function formaEntrega() { return (document.querySelector('#formasEntrega input:checked') || {}).value || FORMAS_OMISSAO[0]; }
@@ -1332,10 +1353,8 @@ function lerValor(texto) {
   return /^\d+(\.\d{1,2})?$/.test(t) && v > 0 && v <= 100000 ? Math.round(v * 100) / 100 : 0;
 }
 $("btnNovaEntrega").onclick = () => {
-  const conta = listaCotas && listaCotas.conta;
-  $("textoEntrega").textContent = "Registe o dinheiro da banda que entregou ao tesoureiro (em mão, por MB WAY ou por transferência). " +
-    (conta ? `Segundo o programa, tem consigo ${euros(conta.saldo)}. ` : "") +
-    "Segue para o programa e só conta depois de o tesoureiro a aceitar.";
+  $("textoEntrega").textContent = `Tem consigo ${euros(saldoConta())} da banda. Registe o dinheiro que entregou ao tesoureiro ` +
+    "(em mão, por MB WAY ou por transferência). Desconta quando o tesoureiro a aceitar.";
   $("valorEntrega").value = ""; $("referenciaEntrega").value = ""; $("notaEntrega").value = "";
   $("valorEntrega").classList.remove("erro"); $("referenciaEntrega").classList.remove("erro"); $("erroEntrega").textContent = "";
   const formas = (listaCotas && listaCotas.formas && listaCotas.formas.length ? listaCotas.formas : FORMAS_OMISSAO);
@@ -1366,9 +1385,9 @@ $("btnConfirmarEntrega").onclick = () => {
     $("referenciaEntrega").classList.add("erro"); $("referenciaEntrega").focus();
     $("erroEntrega").textContent = "Falta a referência: escreva-a antes de registar."; return;
   }
-  const conta = listaCotas && listaCotas.conta;
-  if (conta && valor > conta.saldo + 0.005 &&
-      !confirm(`O valor (${euros(valor)}) é mais do que o programa diz que tem consigo (${euros(conta.saldo)}). Registar mesmo assim?`)) return;
+  const porDescontar = saldoConta() - entregas.reduce((s, e) => s + Number(e.valor || 0), 0);
+  if (valor > porDescontar + 0.005 &&
+      !confirm(`O valor (${euros(valor)}) é mais do que tem consigo (${euros(Math.max(0, porDescontar))}). Registar mesmo assim?`)) return;
   const data = $("dataEntrega").value && $("dataEntrega").value <= hojeISO() ? $("dataEntrega").value : hojeISO();
   const nova = { id: uuid(), valor, metodo: forma, referencia, data: isoParaPt(data),
                  nota: $("notaEntrega").value.replace(/\s+/g, " ").trim().slice(0, 60), registada: agoraISO() };
@@ -1376,7 +1395,7 @@ $("btnConfirmarEntrega").onclick = () => {
   if (!guardar(CHAVE_ENT, lista)) return;
   entregas = lista;
   $("modalEntrega").hidden = true;
-  aviso(`Entrega de ${euros(valor)} registada. Segue para o programa; o saldo desce quando o tesoureiro a aceitar.`);
+  aviso(`Entrega de ${euros(valor)} registada. Desconta quando o tesoureiro a aceitar.`);
   desenharConta(); desenharCotas(); atualizarEnviar();
 };
 function anularEntrega(e) {
@@ -1384,86 +1403,34 @@ function anularEntrega(e) {
   entregas = entregas.filter(x => x.id !== e.id); guardar(CHAVE_ENT, entregas);
   desenharConta(); desenharCotas(); atualizarEnviar();
 }
-function desenharEntregas() {
-  const ul = $("listaEntregas"); ul.innerHTML = "";
-  const lista = entregas.slice().sort((a, b) => String(b.registada).localeCompare(String(a.registada)));
-  lista.forEach(e => {
-    const li = document.createElement("li");
-    const titulo = document.createElement("div"); titulo.className = "sc-nome"; titulo.textContent = "💶 Entrega à banda · " + e.metodo;
-    const linha = document.createElement("div"); linha.className = "sc-cota";
-    const a = document.createElement("span"); a.className = "ano";
-    a.textContent = e.data + (e.referencia ? ` · ref. ${e.referencia}` : "") + (e.nota ? ` · ${e.nota}` : "");
-    const v = document.createElement("span"); v.className = "valor"; v.textContent = "− " + euros(e.valor);
-    linha.append(a, v);
-    const s = document.createElement("span");
-    s.className = "estado " + (e.enviada ? "enviada" : "por-enviar");
-    s.textContent = e.enviada ? "📤 Enviada · à espera de o tesoureiro aceitar" : "⏳ Por enviar ao programa";
-    li.append(titulo, linha, s);
-    if (!e.enviada) {
-      const b = document.createElement("button"); b.type = "button"; b.className = "ligacao"; b.textContent = "Anular";
-      b.onclick = () => anularEntrega(e); li.append(b);
-    }
-    ul.append(li);
-  });
-  $("tituloEntregas").hidden = lista.length === 0;
-  $("notaEntregas").hidden = lista.length === 0;
-}
-
+// Uma só lista, das mais recentes para as mais antigas: as entregas ainda por aceitar e depois os movimentos da conta.
 function desenharConta() {
-  desenharEntregas();
-  const conta = listaCotas && listaCotas.conta;
-  // Ainda não confirmadas: as que estão só neste telemóvel e as enviadas à espera do programa.
-  const espera = pagamentos.map(p => ({ ...p, estado: "⏳ Por enviar ao programa" }))
-    .concat(cotasEmEspera().map(p => ({ ...p, estado: "📤 Enviada · à espera do programa" })));
-  const dinheiroEspera = espera.filter(emDinheiro).reduce((s, p) => s + Number(p.valor || 0), 0);
-  const saldo = (conta ? conta.saldo : 0) + dinheiroEspera;
+  const c = lerContaLocal();
+  const saldo = saldoConta();
   $("contaSaldo").textContent = euros(saldo);
-  const det = [];
-  if (conta) det.push(`Cobrado em dinheiro: ${euros(conta.cobrado)} · Entregue à banda: ${euros(conta.entregue)}`);
-  if (dinheiroEspera) det.push(`Mais ${euros(dinheiroEspera)} em dinheiro ainda por confirmar no programa.`);
-  const entPorAceitar = entregas.reduce((s, e) => s + Number(e.valor || 0), 0);
-  if (entPorAceitar) det.push(`· Entregas por aceitar: ${euros(entPorAceitar)} (ainda não descontadas).`);
-  $("contaDetalhe").textContent = det.join(" ");
-  $("contaData").textContent = conta && listaCotas.criada
-    ? "Conta do programa de " + new Date(listaCotas.criada).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) +
-      ". Atualiza com cada lista de cotas nova."
-    : "O programa ainda não mandou a conta corrente: chega com a próxima lista de cotas.";
-
-  const ulE = $("listaContaEspera"); ulE.innerHTML = "";
-  espera.forEach(p => {
-    const li = document.createElement("li");
-    const nome = document.createElement("div"); nome.className = "sc-nome"; nome.textContent = `N.º ${p.numero} · ${p.nome || ""}`;
-    const linha = document.createElement("div"); linha.className = "sc-cota";
-    const a = document.createElement("span"); a.className = "ano";
-    a.textContent = `Cota ${p.ano} · ${p.metodo}, ${p.data}` + (emDinheiro(p) ? "" : " (não fica consigo)");
-    const v = document.createElement("span"); v.className = "valor"; v.textContent = euros(p.valor);
-    linha.append(a, v);
-    const e = document.createElement("span"); e.className = "estado " + (p.estado.startsWith("⏳") ? "por-enviar" : "enviada"); e.textContent = p.estado;
-    li.append(nome, linha, e); ulE.append(li);
-  });
-  $("tituloContaEspera").hidden = espera.length === 0;
-
+  const porAceitar = entregas.reduce((s, e) => s + Number(e.valor || 0), 0);
+  $("contaDetalhe").textContent = porAceitar ? `Entregas à espera do tesoureiro: ${euros(porAceitar)} (ainda não descontadas).` : "";
   const ul = $("listaConta"); ul.innerHTML = "";
-  const movs = conta ? conta.movimentos.slice().reverse() : [];
-  movs.forEach(m => {
+  const linha = (titulo, texto, valor, estado, classe, anular) => {
     const li = document.createElement("li");
-    const titulo = document.createElement("div"); titulo.className = "sc-nome";
-    titulo.textContent = m.tipo === "entrega" ? "💶 Entrega de dinheiro à banda" + (m.metodo && !eDinheiro(m.metodo) ? " · " + m.metodo : "")
-                                             : `N.º ${m.numero} · ${m.nome}`;
-    const linha = document.createElement("div"); linha.className = "sc-cota";
-    const a = document.createElement("span"); a.className = "ano";
-    a.textContent = (m.tipo === "entrega" ? "Aceite pelo tesoureiro · " : `Cota ${m.ano} · ${m.metodo}, `) + isoParaPt(m.data) +
-      (m.anulado ? " · ANULADA" : m.tipo === "cobranca" && !eDinheiro(m.metodo) ? " (não fica consigo)" : "");
-    const v = document.createElement("span"); v.className = "valor";
-    v.textContent = (m.tipo === "entrega" ? "− " : "") + euros(m.valor);
-    if (m.anulado) v.style.textDecoration = "line-through";
-    linha.append(a, v);
-    const s = document.createElement("span"); s.className = "estado"; s.textContent = `Saldo: ${euros(m.saldo)}`;
-    li.append(titulo, linha, s); ul.append(li);
-  });
-  $("contaVazia").hidden = movs.length > 0;
+    const t = document.createElement("div"); t.className = "sc-nome"; t.textContent = titulo;
+    const l = document.createElement("div"); l.className = "sc-cota";
+    const a = document.createElement("span"); a.className = "ano"; a.textContent = texto;
+    const v = document.createElement("span"); v.className = "valor"; v.textContent = valor;
+    l.append(a, v); li.append(t, l);
+    if (estado) { const s = document.createElement("span"); s.className = "estado " + classe; s.textContent = estado; li.append(s); }
+    if (anular) { const b = document.createElement("button"); b.type = "button"; b.className = "ligacao"; b.textContent = "Anular"; b.onclick = anular; li.append(b); }
+    ul.append(li);
+  };
+  entregas.slice().sort((a, b) => String(b.registada).localeCompare(String(a.registada))).forEach(e =>
+    linha("💶 Entrega ao tesoureiro · " + e.metodo, e.data + (e.referencia ? ` · ref. ${e.referencia}` : "") + (e.nota ? ` · ${e.nota}` : ""),
+          "− " + euros(e.valor), e.enviada ? "📤 À espera de o tesoureiro aceitar" : "⏳ Por enviar ao programa",
+          e.enviada ? "enviada" : "por-enviar", e.enviada ? null : () => anularEntrega(e)));
+  c.movs.slice().reverse().forEach(m => m.tipo === "entrega"
+    ? linha("💶 Entrega ao tesoureiro · " + (m.metodo || "Dinheiro"), m.data + " · aceite", "− " + euros(m.valor), "", "", null)
+    : linha(`N.º ${m.numero} · ${m.nome}`, `Cota ${m.ano} · ${m.data}`, "+ " + euros(m.valor), "", "", null));
+  $("contaVazia").hidden = entregas.length + c.movs.length > 0;
 }
-
 // ------------------------------------------------------------------ correção dos dados dos sócios
 // Campos que o cobrador pode corrigir (todos os da ficha do programa): nome no telemóvel → nome no ecrã.
 // A fotografia não vem do programa: se o cobrador tirar uma, segue como fotografia nova.
@@ -1539,20 +1506,18 @@ function emEspera() {
 const aEsperar = n => emEspera().some(w => w.numero === n);
 // Decisões do programa (vêm pela nuvem ou dentro de uma lista nova): as fichas corrigidas e as cotas enviadas
 // saem de "à espera do programa" e do telemóvel.
-function aplicarRespostas(decisoes, decisoesCotas, decisoesEntregas, conta) {
+function aplicarRespostas(decisoes, decisoesCotas, decisoesEntregas) {
   decisoes = Array.isArray(decisoes) ? decisoes : [];
   decisoesCotas = Array.isArray(decisoesCotas) ? decisoesCotas : [];
   decisoesEntregas = Array.isArray(decisoesEntregas) ? decisoesEntregas : [];
   const partes = [];
-  // Conta corrente atualizada pelo programa (vem nas respostas da nuvem): o saldo desce logo que a entrega é aceite.
-  const contaNova = lerConta(conta);
-  if (contaNova && listaCotas) { listaCotas.conta = contaNova; guardar(CHAVE_LISTA, listaCotas); }
-  // Entregas de dinheiro à banda.
+  // Entregas de dinheiro ao tesoureiro: as aceites passam a descontar na conta; as rejeitadas saem.
   const decisaoEnt = e => decisoesEntregas.find(d => String(d.id).toLowerCase() === String(e.id).toLowerCase());
   const entDecididas = entregasEmEspera().filter(e => decisaoEnt(e));
   if (entDecididas.length) {
     entregas = entregas.filter(e => !entDecididas.includes(e)); guardar(CHAVE_ENT, entregas);
     const ac = entDecididas.filter(e => decisaoEnt(e).decisao === "aprovada"), rej = entDecididas.filter(e => decisaoEnt(e).decisao !== "aprovada");
+    ac.forEach(e => contaJuntar({ id: e.id, tipo: "entrega", data: e.data, valor: Number(e.valor || 0), metodo: e.metodo }));
     const soma = l => euros(l.reduce((s, e) => s + Number(e.valor || 0), 0));
     if (ac.length) partes.push(`aceitou ${ac.length === 1 ? "a entrega" : ac.length + " entregas"} de dinheiro à banda (${soma(ac)})`);
     if (rej.length) partes.push(`NÃO aceitou ${rej.length === 1 ? "a entrega" : rej.length + " entregas"} de ${soma(rej)}: fale com o tesoureiro`);
@@ -1576,10 +1541,11 @@ function aplicarRespostas(decisoes, decisoesCotas, decisoesEntregas, conta) {
     guardar(CHAVE_HIST, ler(CHAVE_HIST, []).filter(h => h && String(h.quando || "") >= limite)
                           .map(h => ({ ...h, cotas: (h.cotas || []).filter(p => !decisaoCota(p)) })).filter(h => h.cotas.length));
     const ac = cotas.filter(p => decisaoCota(p).decisao === "aprovada"), rej = cotas.filter(p => decisaoCota(p).decisao !== "aprovada");
+    rej.forEach(p => contaTirar(p.id));   // cota não aceite: deixa de contar como dinheiro recebido
     if (ac.length) partes.push(`aceitou ${ac.length} ${ac.length === 1 ? "cota" : "cotas"} (${euros(totaisCotas(ac).total)})`);
     if (rej.length) partes.push(`não aceitou ${rej.length === 1 ? "a cota" : "as cotas"} de ${rej.map(p => (p.nome || "n.º " + p.numero) + " " + p.ano).join(", ")}`);
   }
-  if (!partes.length) { if (contaNova && ecraAtual === "ecraInicio") desenharConta(); return; }
+  if (!partes.length) return;
   aviso("O programa " + partes.join("; ") + ".");
   if (ecraAtual === "ecraInicio") { desenharLista(); desenharCorrigir(); desenharCotas(); desenharConta(); }
 }
@@ -1923,7 +1889,7 @@ async function sincronizarNuvem() {
         const r = await pedirNuvem("respostas", { headers: s.quandoResp ? { "If-None-Match": '"' + s.quandoResp + '"' } : {} });
         if (r.status === 200 && (r.headers.get("Content-Type") || "").startsWith("text/plain")) {
           const c = await abrirCifrado(JSON.parse(await r.text()), "GS-RESP");
-          aplicarRespostas(c.decisoes, c.cotas, c.entregas, c.conta);
+          aplicarRespostas(c.decisoes, c.cotas, c.entregas);
           guardarEstadoNuvem({ quandoResp: r.headers.get("X-Quando") || "" });
         }
       } catch { }

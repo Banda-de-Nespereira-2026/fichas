@@ -30,11 +30,11 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    Depois de o ficheiro chegar, carregue em "Sim, apagar as fichas enviadas".
 
 5) NO COMPUTADOR
-   Guarde o ficheiro recebido (Fichas_....fichas.txt) e abra Telemóvel → Fichas recebidas do telemóvel →
+   Guarde o ficheiro recebido (Fichas_....fichas.txt) e abra Telemóvel → Recebido dos telemóveis → Fichas de sócios novos →
    "Importar ficheiro do telemóvel". Confira cada ficha e carregue em "Aprovar: passar a sócio" (ou "Rejeitar").
 
 6) COTAS COBRADAS PELOS COBRADORES
-   No programa: Telemóvel → Enviar lista de cotas a um cobrador → escolha o cobrador. O programa cria um ficheiro
+   No programa: Telemóvel → Enviar ao cobrador → escolha o cobrador. O programa cria um ficheiro
    protegido (Lista_cotas_....txt) com as cotas em dívida dos sócios desse cobrador e pergunta se o envia
    ao cobrador por WhatsApp ou por e-mail.
    No telemóvel do cobrador: separador "Cotas" → "Abrir a lista de cotas recebida" → escolher o ficheiro.
@@ -46,19 +46,20 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
     Em MB WAY ou transferência bancária, escreva também a referência do pagamento (é obrigatória).
     Para o sócio pagar por MB WAY: escolha "MB WAY" e carregue em "Mostrar ao sócio como pagar por MB WAY"
     (número da banda, valor e descrição em letra grande). Depois peça-lhe o n.º da operação.
-    "A minha conta corrente" (no separador Cotas): o dinheiro da banda em seu poder, as entregas feitas e as cotas
-    confirmadas no programa. Atualiza com cada lista de cotas nova.
-    Quando entregar dinheiro à banda (em mão, por MB WAY ou por transferência), carregue em
-    "Registar entrega de dinheiro à banda": valor, forma, referência (MB WAY/transferência) e data. A entrega segue
-    para o programa com o resto; o dinheiro em seu poder só desce quando o tesoureiro a aceitar. Se não a aceitar,
-    aparece um aviso para falar com o tesoureiro.
+    "A minha conta corrente" (no separador Cotas) é feita no próprio telemóvel: cada cota recebida em dinheiro
+    soma (10 €, mais 10 €, ...) e mostra o dinheiro da banda em seu poder. O MB WAY e a transferência não somam
+    (vão direto para a banda).
+    Quando entregar o dinheiro ao tesoureiro (em mão, por MB WAY ou por transferência), carregue em
+    "Entreguei dinheiro ao tesoureiro": valor, forma, referência (MB WAY/transferência) e data. A entrega segue
+    para o programa com o resto e é descontada quando o tesoureiro a aceitar. Se não a aceitar, aparece um aviso
+    para falar com o tesoureiro.
    A cota sai da lista das cotas para cobrar e passa para "Ver as cotas já cobradas", onde cada uma aparece
    marcada "Por enviar" (ainda só no telemóvel; pode ser anulada) ou "Enviada · à espera do programa" (com a data do envio).
    Para enviar: "Enviar para o programa" (segue no mesmo ficheiro que as fichas). O ecrã mostra a lista das cotas e os totais,
    e essa lista segue também como texto junto com o ficheiro (na mensagem do WhatsApp ou no e-mail).
    Depois de enviar, as cotas ficam no telemóvel em Cotas → "Ver as cotas já cobradas", marcadas "Enviada · à espera do
    programa", até o programa as aceitar (ver o ponto 9).
-   No programa: Telemóvel → Cotas recebidas pelos cobradores → "Importar ficheiro do telemóvel" → confirmar os
+   No programa: Telemóvel → Recebido dos telemóveis → "Importar ficheiro do telemóvel" → Cotas recebidas → confirmar os
    pagamentos. As linhas a vermelho têm avisos (valor diferente, cota já paga, sócio de outro cobrador...).
 
    ENVIAR POR E-MAIL PARA A BANDA: com o e-mail da banda preenchido no programa (Configurações), o ecrã de envio
@@ -66,15 +67,14 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    no campo "Para", tocar e manter o dedo → "Colar". O endereço chega ao telemóvel no código QR e em cada lista de cotas.
 
 7) ATUALIZAR AS FICHAS DOS SÓCIOS
-   No programa: Telemóvel → "Enviar sócios para atualizar as fichas..." → escolher o cobrador → aparecem os sócios dele,
-   todos marcados (desmarque os que não quiser). Segue no mesmo ficheiro a lista das cotas em dívida.
-   (Também em "Enviar lista de cotas a um cobrador" se pode escolher sócios; aí só vêm marcados os que têm dados em falta.)
+   No programa: Telemóvel → "Enviar ao cobrador" → escolher o cobrador → aparecem os sócios dele,
+   com os que têm dados em falta já marcados (marque os outros que quiser). Segue no mesmo envio a lista das cotas em dívida.
    No telemóvel: separador Fichas → "Fichas a corrigir" → "Corrigir". A ficha tem todos os campos da ficha do programa
    (também tipo de sócio, data de entrada, situação, autorização de divulgação e uma fotografia nova, se quiser);
    o telemóvel é obrigatório. Emendar com o sócio → "Guardar correção". A ficha sai de "Fichas a corrigir" e passa para
    "Fichas por enviar" (ainda se pode abrir e alterar). Confirmada sem alterações, sai da lista e não segue nada.
    As correções seguem no mesmo ficheiro, com "Enviar para o programa" (só vão os campos que mudaram).
-   No programa: Telemóvel → Correções de dados recebidas → para cada sócio vê o valor atual e o valor novo →
+   No programa: Telemóvel → Recebido dos telemóveis → Fichas de sócios atualizadas → para cada sócio vê o valor atual e o valor novo →
    "Aprovar correção" (o sócio é atualizado) ou "Rejeitar".
    No separador Fichas, "Ver as fichas já corrigidas" mostra as fichas tratadas: "Por enviar" (ainda se podem abrir e
    alterar), confirmadas sem alterações e "Enviada · à espera do programa". Das enviadas só fica o nome do sócio e os
@@ -91,8 +91,8 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
 
 9) SÓ SAI DO TELEMÓVEL DEPOIS DE O PROGRAMA DECIDIR
    As fichas corrigidas e as cotas recebidas, depois de enviadas, ficam no telemóvel marcadas "à espera do programa".
-   Quando no programa se aprova ou rejeita a correção (Correções de dados recebidas) ou se confirma ou rejeita a cota
-   (Cotas recebidas pelos cobradores), o programa avisa o telemóvel pela nuvem e elas saem de lá; o telemóvel mostra
+   Quando no programa se aprova ou rejeita a correção (Fichas de sócios atualizadas) ou se confirma ou rejeita a cota
+   (Cotas recebidas, ambas em Telemóvel → Recebido dos telemóveis), o programa avisa o telemóvel pela nuvem e elas saem de lá; o telemóvel mostra
    um aviso com o que foi aceite e o que não foi. Uma cota à espera não volta a aparecer nas cotas para cobrar.
    As decisões vão cifradas (só o telemóvel as abre) e só levam o n.º do sócio, o ano da cota e a decisão.
    Sem a nuvem, as decisões seguem dentro da próxima lista de cotas enviada a esse cobrador.
