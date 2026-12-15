@@ -48,6 +48,10 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
     (número da banda, valor e descrição em letra grande). Depois peça-lhe o n.º da operação.
     "A minha conta corrente" (no separador Cotas): o dinheiro da banda em seu poder, as entregas feitas e as cotas
     confirmadas no programa. Atualiza com cada lista de cotas nova.
+    Quando entregar dinheiro à banda (em mão, por MB WAY ou por transferência), carregue em
+    "Registar entrega de dinheiro à banda": valor, forma, referência (MB WAY/transferência) e data. A entrega segue
+    para o programa com o resto; o dinheiro em seu poder só desce quando o tesoureiro a aceitar. Se não a aceitar,
+    aparece um aviso para falar com o tesoureiro.
    A cota sai da lista das cotas para cobrar e passa para "Ver as cotas já cobradas", onde cada uma aparece
    marcada "Por enviar" (ainda só no telemóvel; pode ser anulada) ou "Enviada · à espera do programa" (com a data do envio).
    Para enviar: "Enviar para o programa" (segue no mesmo ficheiro que as fichas). O ecrã mostra a lista das cotas e os totais,

@@ -25,6 +25,11 @@
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; background: var(--fundo); color: var(--texto); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  /* Fundo igual ao do programa: degradê azul-claro com notas musicais discretas (fica parado ao deslizar). */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25'%3E%3Cg fill='rgb(31,56,100)' fill-opacity='.11' font-family='Segoe UI Symbol,Noto Sans Symbols,sans-serif'%3E%3Ctext x='62%25' y='5%25' dy='56' font-size='70'%3E%E2%99%AA%3C/text%3E%3Ctext x='78%25' y='17%25' dy='72' font-size='90'%3E%E2%99%AB%3C/text%3E%3Ctext x='66%25' y='38%25' dy='48' font-size='60'%3E%E2%99%AC%3C/text%3E%3Ctext x='80%25' y='48%25' dy='88' font-size='110'%3E%E2%99%A9%3C/text%3E%3Ctext x='58%25' y='53%25' dy='40' font-size='50'%3E%E2%99%AA%3C/text%3E%3Ctext x='86%25' y='3%25' dy='48' font-size='60'%3E%E2%99%AB%3C/text%3E%3Ctext x='8%25' y='72%25' dy='64' font-size='80'%3E%E2%99%AC%3C/text%3E%3Ctext x='20%25' y='88%25' dy='44' font-size='55'%3E%E2%99%AA%3C/text%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat,
+                linear-gradient(135deg, rgb(214,226,243), rgb(250,252,255)); }
+  @media (prefers-color-scheme: dark) { body::before { display: none; } }
   header { position: sticky; top: 0; z-index: 5; background: var(--azul); color: #fff; padding: calc(env(safe-area-inset-top) + 12px) 16px 12px;
            display: flex; align-items: center; gap: 10px; }
   @media (prefers-color-scheme: dark) { header { background: #16324f; } }
@@ -246,6 +251,10 @@
         <p id="contaDetalhe" style="margin:4px 0"></p>
         <p class="nota" id="contaData"></p>
       </div>
+      <button class="grande primario" id="btnNovaEntrega" type="button">💶 Registar entrega de dinheiro à banda</button>
+      <h3 class="titulo-lista" id="tituloEntregas">Entregas à banda por aceitar</h3>
+      <ul class="socios-cotas" id="listaEntregas"></ul>
+      <p class="nota" id="notaEntregas">O dinheiro em seu poder só desce quando o tesoureiro aceitar a entrega no programa.</p>
       <h3 class="titulo-lista" id="tituloContaEspera">Ainda por confirmar no programa</h3>
       <ul class="socios-cotas" id="listaContaEspera"></ul>
       <h3 class="titulo-lista">Confirmado no programa</h3>
@@ -285,6 +294,30 @@
       <input id="dataRecebi" type="date">
       <button class="grande primario" id="btnConfirmarRecebi" style="margin-top:16px">✔ Confirmar</button>
       <button class="grande secundario" id="btnCancelarRecebi">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- ===================== Entrega de dinheiro do cobrador à banda ===================== -->
+  <div class="fundo-modal" id="modalEntrega" hidden>
+    <div class="modal cartao" role="dialog" aria-modal="true" aria-labelledby="tituloEntrega">
+      <h2 id="tituloEntrega">Entrega de dinheiro à banda</h2>
+      <p class="nota" id="textoEntrega" style="margin-top:0"></p>
+      <label for="valorEntrega">Valor entregue (€)</label>
+      <input id="valorEntrega" type="text" inputmode="decimal" maxlength="10" autocomplete="off" placeholder="0,00">
+      <label>Como entregou</label>
+      <div id="formasEntrega" class="formas"></div>
+      <div id="caixaRefEntrega" hidden>
+        <label for="referenciaEntrega" id="rotuloRefEntrega">Referência</label>
+        <input id="referenciaEntrega" type="text" maxlength="60" autocomplete="off" autocapitalize="characters">
+        <p class="nota" id="ajudaRefEntrega" style="margin:4px 0 0"></p>
+      </div>
+      <label for="dataEntrega">Data</label>
+      <input id="dataEntrega" type="date">
+      <label for="notaEntrega">Nota (opcional)</label>
+      <input id="notaEntrega" type="text" maxlength="60" autocomplete="off" placeholder="ex.: entregue ao tesoureiro no ensaio">
+      <p class="msg-erro" id="erroEntrega"></p>
+      <button class="grande primario" id="btnConfirmarEntrega" type="button" style="margin-top:10px">✔ Registar a entrega</button>
+      <button class="grande secundario" id="btnCancelarEntrega" type="button">Cancelar</button>
     </div>
   </div>
 
@@ -457,6 +490,12 @@ const CHAVE_NOTAS = "gsf_contador_notas";
 // Fichas corrigidas já enviadas, à espera de o programa as aprovar ou rejeitar (só quem e que campos; os dados não ficam).
 const CHAVE_HIST_CORR = "gsf_historico_correcoes";
 let correcoes = [], enviadasCorr = [];
+// Entregas de dinheiro do cobrador à banda: { id, valor, metodo, referencia, data (dd/mm/aaaa), nota, registada, enviada? }.
+// Sem "enviada" estão por enviar; com "enviada" esperam que o tesoureiro as aceite. Saem daqui quando o programa decide.
+const CHAVE_ENT = "gsf_entregas";
+let entregas = [], enviadasEnt = [];
+const entregasPorEnviar = () => entregas.filter(e => !e.enviada);
+const entregasEmEspera = () => entregas.filter(e => e.enviada);
 const FORMAS_OMISSAO = ["Dinheiro", "MB WAY", "Transferência bancária"];
 const PREFIXO_CODIGO = "GSF1";
 const $ = id => document.getElementById(id);
@@ -509,7 +548,7 @@ function guardar(chave, valor) {
   try {
     localStorage.setItem(chave, JSON.stringify(valor));
     // Ficha, cota recebida ou correção guardada: com a nuvem, segue sozinha para o programa daqui a pouco.
-    if (chave === CHAVE_FICHAS || chave === CHAVE_PAG || chave === CHAVE_CORR) agendarNuvem();
+    if (chave === CHAVE_FICHAS || chave === CHAVE_PAG || chave === CHAVE_CORR || chave === CHAVE_ENT) agendarNuvem();
     return true;
   }
   catch (e) { alert("O telemóvel não tem espaço para guardar mais fichas. Envie as fichas que já tem e apague-as do telemóvel."); return false; }
@@ -604,15 +643,15 @@ function pararCamara() {
 $("btnPararCamara").onclick = pararCamara;
 
 $("btnDesligar").onclick = () => {
-  const n = fichas.length + pagamentos.length;
-  const texto = (n ? `Atenção: há ${resumoEnvio(fichas.length, pagamentos.length)} por enviar, que serão APAGADAS.\n\n` : "") +
+  const n = fichas.length + pagamentos.length + entregasPorEnviar().length;
+  const texto = (n ? `Atenção: há ${resumoEnvio(fichas.length, pagamentos.length, 0, entregasPorEnviar().length)} por enviar, que serão APAGADAS.\n\n` : "") +
     "Desligar este telemóvel do programa apaga tudo o que está guardado nele. Para voltar a usá-lo é preciso um código QR novo.\n\n" +
     "Para confirmar, escreva DESLIGAR:";
   const resposta = prompt(texto, "");
   if (resposta === null) return;
   if (resposta.trim().toUpperCase() !== "DESLIGAR") { alert("Não escreveu DESLIGAR. O telemóvel continua ligado."); return; }
-  [CHAVE_CFG, CHAVE_FICHAS, CHAVE_ENVIO, CHAVE_LISTA, CHAVE_PAG, CHAVE_HIST, CHAVE_CORR, CHAVE_HIST_CORR, CHAVE_NUVEM].forEach(k => localStorage.removeItem(k));
-  cfg = null; fichas = []; pagamentos = []; correcoes = []; listaCotas = null; iniciar();
+  [CHAVE_CFG, CHAVE_FICHAS, CHAVE_ENVIO, CHAVE_LISTA, CHAVE_PAG, CHAVE_HIST, CHAVE_CORR, CHAVE_HIST_CORR, CHAVE_NUVEM, CHAVE_ENT].forEach(k => localStorage.removeItem(k));
+  cfg = null; fichas = []; pagamentos = []; correcoes = []; entregas = []; listaCotas = null; iniciar();
 };
 
 // ------------------------------------------------------------------ lista de fichas
@@ -643,17 +682,18 @@ function desenharLista() {
 }
 
 function euros(v) { return Number(v || 0).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €"; }
-function resumoEnvio(nf, np, nc) {
+function resumoEnvio(nf, np, nc, ne) {
   const partes = [];
   if (nf) partes.push(nf + (nf === 1 ? " ficha de sócio" : " fichas de sócio"));
   if (np) partes.push(np + (np === 1 ? " cota recebida" : " cotas recebidas"));
   if (nc) partes.push(nc + (nc === 1 ? " correção de dados" : " correções de dados"));
+  if (ne) partes.push(ne + (ne === 1 ? " entrega de dinheiro" : " entregas de dinheiro"));
   return partes.length > 1 ? partes.slice(0, -1).join(", ") + " e " + partes[partes.length - 1] : partes.join("");
 }
 function atualizarEnviar() {
-  const nf = fichas.length, np = pagamentos.length, nc = correcoes.length;
-  $("btnEnviar").disabled = nf + np + nc === 0;
-  $("btnEnviar").textContent = "📤 Enviar para o programa" + (nf + np + nc ? " (" + resumoEnvio(nf, np, nc) + ")" : "");
+  const nf = fichas.length, np = pagamentos.length, nc = correcoes.length, ne = entregasPorEnviar().length;
+  $("btnEnviar").disabled = nf + np + nc + ne === 0;
+  $("btnEnviar").textContent = "📤 Enviar para o programa" + (nf + np + nc + ne ? " (" + resumoEnvio(nf, np, nc, ne) + ")" : "");
 }
 
 // ------------------------------------------------------------------ separadores
@@ -710,7 +750,8 @@ function desenharCotas() {
   const cobradas = pagamentos.length + cotasEmEspera().length;
   $("btnVerCobradas").textContent = `✔ Ver as cotas já cobradas (${cobradas})`;
   $("btnVerCobradas").hidden = cobradas === 0;
-  $("btnVerConta").hidden = !(listaCotas && listaCotas.conta) && cobradas === 0;
+  // Qualquer cobrador pode abrir a conta corrente (é lá que regista as entregas de dinheiro à banda).
+  $("btnVerConta").hidden = !(cfg && cfg.i > 0) && !(listaCotas && listaCotas.conta) && cobradas === 0 && !entregas.length;
   // Atalho para as fichas a corrigir (que estão no separador Fichas).
   const aCorrigir = fichasACorrigir().length;
   $("btnVerCorrigir").hidden = aCorrigir === 0;
@@ -953,7 +994,7 @@ async function importarLista(ficheiro, daNuvem = false) {
     const email = emailValido(l.emailBanda);
     if (email && email !== cfg.e) { cfg.e = email; guardar(CHAVE_CFG, cfg); }
     aviso(`Lista recebida: ${nova.cotas.length} cota(s) para cobrar` + (nova.socios.length ? ` e ${nova.socios.length} ficha(s) de sócios para atualizar.` : "."));
-    setTimeout(() => aplicarRespostas(l.decisoes, l.decisoesCotas), 3500);   // depois do aviso da lista
+    setTimeout(() => aplicarRespostas(l.decisoes, l.decisoesCotas, l.decisoesEntregas), 3500);   // depois do aviso da lista
     desenharCotas(); desenharCorrigir();
     return true;
   }
@@ -1130,7 +1171,7 @@ function textoConsentimento() {
 }
 
 // ------------------------------------------------------------------ envio (ficheiro cifrado)
-async function criarFicheiro(lista, pags, corrs) {
+async function criarFicheiro(lista, pags, corrs, ents) {
   const chave = await crypto.subtle.importKey("raw", b64urlParaBytes(cfg.k), "AES-GCM", false, ["encrypt"]);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const conteudo = { formato: "GS-FICHAS", versao: 1, telemovel: cfg.id, cobrador: cfg.c, cobradorId: cfg.i, criado: agoraISO(),
@@ -1147,7 +1188,10 @@ async function criarFicheiro(lista, pags, corrs) {
                        // O sócio autorizou agora as mensagens de divulgação: segue o texto que aceitou (prova, RGPD).
                        if (c.novos.consentimento === "Sim") campos.textoConsentimento = textoConsentimento();
                        return { id: c.id, numero: c.numero, criada: c.criada, campos };
-                     }) };
+                     }),
+                     // Entregas de dinheiro à banda (o tesoureiro aceita-as no programa).
+                     entregas: (ents || []).map(e => ({ id: e.id, valor: e.valor, metodo: e.metodo, data: e.data,
+                                                       referencia: e.referencia || "", nota: e.nota || "" })) };
   const dados = new TextEncoder().encode(JSON.stringify(conteudo));
   const aad = new TextEncoder().encode("GS-FICHAS-1|" + cfg.id);
   const cifrado = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad, tagLength: 128 }, chave, dados));
@@ -1170,7 +1214,7 @@ async function prepararEnvio() {
   $("notaEmailBanda").hidden = true;
   try {
     ficheiroPronto = await criarFicheiro(fichas.filter(f => enviadasIds.includes(f.id)), pagamentos.filter(p => enviadosPag.includes(p.id)),
-                                         correcoes.filter(c => enviadasCorr.includes(c.id)));
+                                         correcoes.filter(c => enviadasCorr.includes(c.id)), entregas.filter(e => enviadasEnt.includes(e.id)));
     $("btnPartilhar").hidden = !(navigator.canShare && navigator.canShare({ files: [ficheiroPronto] }));
   } catch (e) {
     $("erroEnviar").textContent = "Não foi possível preparar o ficheiro: " + (e && e.message ? e.message : e);
@@ -1271,7 +1315,102 @@ function lerConta(c) {
   };
 }
 const emDinheiro = p => eDinheiro(p.metodo);
+
+// ---- Entregas de dinheiro à banda (em mão, MB WAY ou transferência). Só descem o saldo quando o tesoureiro as aceitar.
+function formaEntrega() { return (document.querySelector('#formasEntrega input:checked') || {}).value || FORMAS_OMISSAO[0]; }
+function mostrarRefEntrega() {
+  const forma = formaEntrega(), mbway = /mb ?way/i.test(forma);
+  $("caixaRefEntrega").hidden = eDinheiro(forma);
+  $("rotuloRefEntrega").textContent = mbway ? "Referência do MB WAY" : "Referência da transferência";
+  $("ajudaRefEntrega").textContent = mbway
+    ? "Escreva o n.º da operação MB WAY, como aparece na sua aplicação MB WAY."
+    : "Escreva a referência ou o descritivo da transferência, como aparece no comprovativo do banco.";
+}
+function lerValor(texto) {
+  const t = String(texto || "").replace(/\s|€/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
+  const v = Number(t);
+  return /^\d+(\.\d{1,2})?$/.test(t) && v > 0 && v <= 100000 ? Math.round(v * 100) / 100 : 0;
+}
+$("btnNovaEntrega").onclick = () => {
+  const conta = listaCotas && listaCotas.conta;
+  $("textoEntrega").textContent = "Registe o dinheiro da banda que entregou ao tesoureiro (em mão, por MB WAY ou por transferência). " +
+    (conta ? `Segundo o programa, tem consigo ${euros(conta.saldo)}. ` : "") +
+    "Segue para o programa e só conta depois de o tesoureiro a aceitar.";
+  $("valorEntrega").value = ""; $("referenciaEntrega").value = ""; $("notaEntrega").value = "";
+  $("valorEntrega").classList.remove("erro"); $("referenciaEntrega").classList.remove("erro"); $("erroEntrega").textContent = "";
+  const formas = (listaCotas && listaCotas.formas && listaCotas.formas.length ? listaCotas.formas : FORMAS_OMISSAO);
+  const caixa = $("formasEntrega"); caixa.innerHTML = "";
+  formas.forEach((f, i) => {
+    const l = document.createElement("label");
+    const r = document.createElement("input"); r.type = "radio"; r.name = "formaEntrega"; r.value = f; r.checked = i === 0;
+    r.onchange = mostrarRefEntrega;
+    l.append(r, document.createTextNode(f)); caixa.append(l);
+  });
+  mostrarRefEntrega();
+  $("dataEntrega").value = hojeISO(); $("dataEntrega").max = hojeISO();
+  $("modalEntrega").hidden = false;
+  $("valorEntrega").focus();
+};
+$("btnCancelarEntrega").onclick = () => { $("modalEntrega").hidden = true; };
+$("btnConfirmarEntrega").onclick = () => {
+  $("erroEntrega").textContent = "";
+  const valor = lerValor($("valorEntrega").value);
+  if (!valor) {
+    $("valorEntrega").classList.add("erro"); $("valorEntrega").focus();
+    $("erroEntrega").textContent = "Escreva o valor entregue (por exemplo 125,50)."; return;
+  }
+  $("valorEntrega").classList.remove("erro");
+  const forma = formaEntrega();
+  const referencia = eDinheiro(forma) ? "" : $("referenciaEntrega").value.replace(/\s+/g, " ").trim().slice(0, 60);
+  if (!eDinheiro(forma) && !referencia) {
+    $("referenciaEntrega").classList.add("erro"); $("referenciaEntrega").focus();
+    $("erroEntrega").textContent = "Falta a referência: escreva-a antes de registar."; return;
+  }
+  const conta = listaCotas && listaCotas.conta;
+  if (conta && valor > conta.saldo + 0.005 &&
+      !confirm(`O valor (${euros(valor)}) é mais do que o programa diz que tem consigo (${euros(conta.saldo)}). Registar mesmo assim?`)) return;
+  const data = $("dataEntrega").value && $("dataEntrega").value <= hojeISO() ? $("dataEntrega").value : hojeISO();
+  const nova = { id: uuid(), valor, metodo: forma, referencia, data: isoParaPt(data),
+                 nota: $("notaEntrega").value.replace(/\s+/g, " ").trim().slice(0, 60), registada: agoraISO() };
+  const lista = entregas.concat([nova]);
+  if (!guardar(CHAVE_ENT, lista)) return;
+  entregas = lista;
+  $("modalEntrega").hidden = true;
+  aviso(`Entrega de ${euros(valor)} registada. Segue para o programa; o saldo desce quando o tesoureiro a aceitar.`);
+  desenharConta(); desenharCotas(); atualizarEnviar();
+};
+function anularEntrega(e) {
+  if (!confirm(`Anular a entrega de ${euros(e.valor)} (${e.metodo}, ${e.data})? Ainda não foi enviada ao programa.`)) return;
+  entregas = entregas.filter(x => x.id !== e.id); guardar(CHAVE_ENT, entregas);
+  desenharConta(); desenharCotas(); atualizarEnviar();
+}
+function desenharEntregas() {
+  const ul = $("listaEntregas"); ul.innerHTML = "";
+  const lista = entregas.slice().sort((a, b) => String(b.registada).localeCompare(String(a.registada)));
+  lista.forEach(e => {
+    const li = document.createElement("li");
+    const titulo = document.createElement("div"); titulo.className = "sc-nome"; titulo.textContent = "💶 Entrega à banda · " + e.metodo;
+    const linha = document.createElement("div"); linha.className = "sc-cota";
+    const a = document.createElement("span"); a.className = "ano";
+    a.textContent = e.data + (e.referencia ? ` · ref. ${e.referencia}` : "") + (e.nota ? ` · ${e.nota}` : "");
+    const v = document.createElement("span"); v.className = "valor"; v.textContent = "− " + euros(e.valor);
+    linha.append(a, v);
+    const s = document.createElement("span");
+    s.className = "estado " + (e.enviada ? "enviada" : "por-enviar");
+    s.textContent = e.enviada ? "📤 Enviada · à espera de o tesoureiro aceitar" : "⏳ Por enviar ao programa";
+    li.append(titulo, linha, s);
+    if (!e.enviada) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "ligacao"; b.textContent = "Anular";
+      b.onclick = () => anularEntrega(e); li.append(b);
+    }
+    ul.append(li);
+  });
+  $("tituloEntregas").hidden = lista.length === 0;
+  $("notaEntregas").hidden = lista.length === 0;
+}
+
 function desenharConta() {
+  desenharEntregas();
   const conta = listaCotas && listaCotas.conta;
   // Ainda não confirmadas: as que estão só neste telemóvel e as enviadas à espera do programa.
   const espera = pagamentos.map(p => ({ ...p, estado: "⏳ Por enviar ao programa" }))
@@ -1282,6 +1421,8 @@ function desenharConta() {
   const det = [];
   if (conta) det.push(`Cobrado em dinheiro: ${euros(conta.cobrado)} · Entregue à banda: ${euros(conta.entregue)}`);
   if (dinheiroEspera) det.push(`Mais ${euros(dinheiroEspera)} em dinheiro ainda por confirmar no programa.`);
+  const entPorAceitar = entregas.reduce((s, e) => s + Number(e.valor || 0), 0);
+  if (entPorAceitar) det.push(`· Entregas por aceitar: ${euros(entPorAceitar)} (ainda não descontadas).`);
   $("contaDetalhe").textContent = det.join(" ");
   $("contaData").textContent = conta && listaCotas.criada
     ? "Conta do programa de " + new Date(listaCotas.criada).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) +
@@ -1307,10 +1448,11 @@ function desenharConta() {
   movs.forEach(m => {
     const li = document.createElement("li");
     const titulo = document.createElement("div"); titulo.className = "sc-nome";
-    titulo.textContent = m.tipo === "entrega" ? "💶 Entrega de dinheiro à banda" : `N.º ${m.numero} · ${m.nome}`;
+    titulo.textContent = m.tipo === "entrega" ? "💶 Entrega de dinheiro à banda" + (m.metodo && !eDinheiro(m.metodo) ? " · " + m.metodo : "")
+                                             : `N.º ${m.numero} · ${m.nome}`;
     const linha = document.createElement("div"); linha.className = "sc-cota";
     const a = document.createElement("span"); a.className = "ano";
-    a.textContent = (m.tipo === "entrega" ? "" : `Cota ${m.ano} · ${m.metodo}, `) + isoParaPt(m.data) +
+    a.textContent = (m.tipo === "entrega" ? "Aceite pelo tesoureiro · " : `Cota ${m.ano} · ${m.metodo}, `) + isoParaPt(m.data) +
       (m.anulado ? " · ANULADA" : m.tipo === "cobranca" && !eDinheiro(m.metodo) ? " (não fica consigo)" : "");
     const v = document.createElement("span"); v.className = "valor";
     v.textContent = (m.tipo === "entrega" ? "− " : "") + euros(m.valor);
@@ -1397,10 +1539,24 @@ function emEspera() {
 const aEsperar = n => emEspera().some(w => w.numero === n);
 // Decisões do programa (vêm pela nuvem ou dentro de uma lista nova): as fichas corrigidas e as cotas enviadas
 // saem de "à espera do programa" e do telemóvel.
-function aplicarRespostas(decisoes, decisoesCotas) {
+function aplicarRespostas(decisoes, decisoesCotas, decisoesEntregas, conta) {
   decisoes = Array.isArray(decisoes) ? decisoes : [];
   decisoesCotas = Array.isArray(decisoesCotas) ? decisoesCotas : [];
+  decisoesEntregas = Array.isArray(decisoesEntregas) ? decisoesEntregas : [];
   const partes = [];
+  // Conta corrente atualizada pelo programa (vem nas respostas da nuvem): o saldo desce logo que a entrega é aceite.
+  const contaNova = lerConta(conta);
+  if (contaNova && listaCotas) { listaCotas.conta = contaNova; guardar(CHAVE_LISTA, listaCotas); }
+  // Entregas de dinheiro à banda.
+  const decisaoEnt = e => decisoesEntregas.find(d => String(d.id).toLowerCase() === String(e.id).toLowerCase());
+  const entDecididas = entregasEmEspera().filter(e => decisaoEnt(e));
+  if (entDecididas.length) {
+    entregas = entregas.filter(e => !entDecididas.includes(e)); guardar(CHAVE_ENT, entregas);
+    const ac = entDecididas.filter(e => decisaoEnt(e).decisao === "aprovada"), rej = entDecididas.filter(e => decisaoEnt(e).decisao !== "aprovada");
+    const soma = l => euros(l.reduce((s, e) => s + Number(e.valor || 0), 0));
+    if (ac.length) partes.push(`aceitou ${ac.length === 1 ? "a entrega" : ac.length + " entregas"} de dinheiro à banda (${soma(ac)})`);
+    if (rej.length) partes.push(`NÃO aceitou ${rej.length === 1 ? "a entrega" : rej.length + " entregas"} de ${soma(rej)}: fale com o tesoureiro`);
+  }
   // Fichas corrigidas.
   const espera = emEspera();
   const decisaoDe = w => decisoes.find(d => w.id ? String(d.id).toLowerCase() === String(w.id).toLowerCase() : Number(d.numero) === w.numero);
@@ -1423,9 +1579,9 @@ function aplicarRespostas(decisoes, decisoesCotas) {
     if (ac.length) partes.push(`aceitou ${ac.length} ${ac.length === 1 ? "cota" : "cotas"} (${euros(totaisCotas(ac).total)})`);
     if (rej.length) partes.push(`não aceitou ${rej.length === 1 ? "a cota" : "as cotas"} de ${rej.map(p => (p.nome || "n.º " + p.numero) + " " + p.ano).join(", ")}`);
   }
-  if (!partes.length) return;
+  if (!partes.length) { if (contaNova && ecraAtual === "ecraInicio") desenharConta(); return; }
   aviso("O programa " + partes.join("; ") + ".");
-  if (ecraAtual === "ecraInicio") { desenharLista(); desenharCorrigir(); desenharCotas(); }
+  if (ecraAtual === "ecraInicio") { desenharLista(); desenharCorrigir(); desenharCotas(); desenharConta(); }
 }
 // Abre um ficheiro cifrado do programa para este telemóvel (GS-LISTA ou GS-RESP). Dá erro se não for dele ou foi alterado.
 async function abrirCifrado(env, formato) {
@@ -1543,10 +1699,11 @@ $("btnDesfazerCorrecao").onclick = () => {
 
 function quantosAEnviar() {
   return resumoEnvio(fichas.filter(f => enviadasIds.includes(f.id)).length, pagamentos.filter(p => enviadosPag.includes(p.id)).length,
-                     correcoes.filter(c => enviadasCorr.includes(c.id)).length);
+                     correcoes.filter(c => enviadasCorr.includes(c.id)).length, entregas.filter(e => enviadasEnt.includes(e.id)).length);
 }
+const nadaPorEnviar = () => !fichas.length && !pagamentos.length && !correcoes.length && !entregasPorEnviar().length;
 $("btnEnviar").onclick = async () => {
-  if (!fichas.length && !pagamentos.length && !correcoes.length) { if (cfg && cfg.n) sincronizarNuvem(); return; }
+  if (nadaPorEnviar()) { if (cfg && cfg.n) sincronizarNuvem(); return; }
   // Com a nuvem: envia logo, sem ficheiro. O ficheiro fica só como reserva, se a nuvem falhar ou não houver Internet
   // e for preciso entregar já (e só se a pessoa o pedir).
   if (cfg && cfg.n) {
@@ -1555,7 +1712,7 @@ $("btnEnviar").onclick = async () => {
       let ok = false;
       try { clearTimeout(tempoNuvem); while (nuvemOcupada) await new Promise(r => setTimeout(r, 300)); ok = await sincronizarNuvem(); }
       finally { b.disabled = false; b.textContent = texto; }
-      if (ok || (!fichas.length && !pagamentos.length && !correcoes.length)) return;
+      if (ok || nadaPorEnviar()) return;
       if (!confirm("Não foi possível enviar pela nuvem (" + (estadoNuvem().erro || "sem resposta") + ").\n" +
                    "Fica tudo guardado e o telemóvel volta a tentar sozinho.\n\n" +
                    "Só se precisar de entregar já: enviar em ficheiro (WhatsApp ou e-mail)?")) return;
@@ -1565,6 +1722,7 @@ $("btnEnviar").onclick = async () => {
   enviadasIds = fichas.map(f => f.id);
   enviadosPag = pagamentos.map(p => p.id);
   enviadasCorr = correcoes.map(c => c.id);
+  enviadasEnt = entregasPorEnviar().map(e => e.id);
   $("qtdEnviar").textContent = quantosAEnviar() + ".";
   $("caixaConfirmar").hidden = true;
   desenharListaEnvio();
@@ -1641,20 +1799,26 @@ $("btnDescarregar").onclick = () => {
 };
 
 function depoisDeEnviar() {
-  guardar(CHAVE_ENVIO, { quando: agoraISO(), ids: enviadasIds, pags: enviadosPag, corr: enviadasCorr });
+  guardar(CHAVE_ENVIO, { quando: agoraISO(), ids: enviadasIds, pags: enviadosPag, corr: enviadasCorr, ent: enviadasEnt });
   $("caixaConfirmar").hidden = false;
   $("caixaConfirmar").scrollIntoView({ behavior: "smooth" });
 }
 $("btnConfirmarEnvio").onclick = () => {
-  marcarEnviado(enviadasIds, enviadosPag, enviadasCorr);
+  marcarEnviado(enviadasIds, enviadosPag, enviadasCorr, enviadasEnt);
   localStorage.removeItem(CHAVE_ENVIO);
   aviso("Enviado. Os dados enviados foram apagados do telemóvel.");
-  mostrar("ecraInicio"); desenharLista(); desenharCotas(); desenharHistorico(); desenharCorrigir();
+  mostrar("ecraInicio"); desenharLista(); desenharCotas(); desenharHistorico(); desenharCorrigir(); desenharConta();
 };
 // O que foi enviado sai do telemóvel (as cotas ficam no histórico, as correções marcadas como enviadas).
-function marcarEnviado(enviadasIds, enviadosPag, enviadasCorr) {
+function marcarEnviado(enviadasIds, enviadosPag, enviadasCorr, enviadasEnt) {
   fichas = fichas.filter(f => !enviadasIds.includes(f.id));
   guardar(CHAVE_FICHAS, fichas);
+  // As entregas enviadas ficam à espera de o tesoureiro as aceitar.
+  if ((enviadasEnt || []).length) {
+    const quando = agoraISO();
+    entregas = entregas.map(e => enviadasEnt.includes(e.id) && !e.enviada ? { ...e, enviada: quando } : e);
+    guardar(CHAVE_ENT, entregas);
+  }
   // As cotas enviadas saem da lista (já não há nada a cobrar).
   const enviados = pagamentos.filter(p => enviadosPag.includes(p.id));
   pagamentos = pagamentos.filter(p => !enviadosPag.includes(p.id));
@@ -1717,7 +1881,7 @@ function desenharNuvem() {
     : "As fichas e as cotas recebidas ficam guardadas neste telemóvel, mesmo sem Internet, até serem enviadas. " +
       "Seguem num ficheiro protegido que só o programa da banda consegue abrir.";
   if (!cfg || !cfg.n) { el.hidden = true; return; }
-  const s = estadoNuvem(), falta = fichas.length + pagamentos.length + correcoes.length;
+  const s = estadoNuvem(), falta = fichas.length + pagamentos.length + correcoes.length + entregasPorEnviar().length;
   const quando = iso => iso ? new Date(iso).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) : "";
   el.hidden = false;
   el.textContent = "☁ Ligado à nuvem. " +
@@ -1753,30 +1917,31 @@ async function sincronizarNuvem() {
       } else if (r.status !== 200 && r.status !== 304) throw new Error("a nuvem respondeu com o erro " + r.status + ".");
     } catch (e) { tudoBem = false; guardarEstadoNuvem({ erro: "Não foi possível receber a lista: " + (e && e.message || e) }); }
     // 1b) Decisões do programa sobre as fichas corrigidas que estão à espera. Uma caixa antiga (sem respostas) dá 404: ignora.
-    if (emEspera().length || cotasEmEspera().length) {
+    if (emEspera().length || cotasEmEspera().length || entregasEmEspera().length) {
       try {
         const s = estadoNuvem();
         const r = await pedirNuvem("respostas", { headers: s.quandoResp ? { "If-None-Match": '"' + s.quandoResp + '"' } : {} });
         if (r.status === 200 && (r.headers.get("Content-Type") || "").startsWith("text/plain")) {
           const c = await abrirCifrado(JSON.parse(await r.text()), "GS-RESP");
-          aplicarRespostas(c.decisoes, c.cotas);
+          aplicarRespostas(c.decisoes, c.cotas, c.entregas, c.conta);
           guardarEstadoNuvem({ quandoResp: r.headers.get("X-Quando") || "" });
         }
       } catch { }
     }
     // 2) O que está por enviar.
-    if (fichas.length || pagamentos.length || correcoes.length) {
+    if (!nadaPorEnviar()) {
       const ids = fichas.map(f => f.id), pags = pagamentos.map(p => p.id), corr = correcoes.map(c => c.id);
+      const ents = entregasPorEnviar().map(e => e.id);
       try {
         const ficheiro = await criarFicheiro(fichas.filter(f => ids.includes(f.id)), pagamentos.filter(p => pags.includes(p.id)),
-                                             correcoes.filter(c => corr.includes(c.id)));
+                                             correcoes.filter(c => corr.includes(c.id)), entregas.filter(e => ents.includes(e.id)));
         const r = await pedirNuvem("enviar", { method: "POST", headers: { "Content-Type": "text/plain" }, body: await ficheiro.text() });
         if (r.status === 401) throw new Error("este telemóvel não está autorizado na nuvem. Peça um código QR novo.");
         if (r.status !== 201) throw new Error("a nuvem respondeu com o erro " + r.status + ".");
-        marcarEnviado(ids, pags, corr);
+        marcarEnviado(ids, pags, corr, ents);
         guardarEstadoNuvem({ ultimoEnvio: agoraISO() });
-        aviso("Enviado para o programa: " + resumoEnvio(ids.length, pags.length, corr.length) + ".");
-        if (ecraAtual === "ecraInicio") { desenharLista(); desenharCotas(); desenharHistorico(); desenharCorrigir(); }
+        aviso("Enviado para o programa: " + resumoEnvio(ids.length, pags.length, corr.length, ents.length) + ".");
+        if (ecraAtual === "ecraInicio") { desenharLista(); desenharCotas(); desenharHistorico(); desenharCorrigir(); desenharConta(); }
       } catch (e) { tudoBem = false; guardarEstadoNuvem({ erro: "Não foi possível enviar: " + (e && e.message || e) }); }
     }
     if (tudoBem) guardarEstadoNuvem({ erro: "" });
@@ -1800,6 +1965,8 @@ function iniciar() {
   listaCotas = ler(CHAVE_LISTA, null);
   pagamentos = ler(CHAVE_PAG, []);
   correcoes = ler(CHAVE_CORR, []);
+  entregas = ler(CHAVE_ENT, []);
+  if (!Array.isArray(entregas)) entregas = [];
   if (!cfg) {
     $("subtitulo").textContent = "Não configurado";
     $("dicaInstalar").textContent = instalado() ? "" : textoInstalar() + " Faça isto antes de ler o código.";
@@ -1824,10 +1991,12 @@ function iniciar() {
   setTimeout(() => sincronizarNuvem(), 800);
   const ultimo = ler(CHAVE_ENVIO, null);
   if (ultimo && ((ultimo.ids || []).some(id => fichas.some(f => f.id === id)) || (ultimo.pags || []).some(id => pagamentos.some(p => p.id === id)) ||
-                 (ultimo.corr || []).some(id => correcoes.some(c => c.id === id)))) {
+                 (ultimo.corr || []).some(id => correcoes.some(c => c.id === id)) ||
+                 (ultimo.ent || []).some(id => entregasPorEnviar().some(e => e.id === id)))) {
     enviadasIds = ultimo.ids || [];
     enviadosPag = ultimo.pags || [];
     enviadasCorr = ultimo.corr || [];
+    enviadasEnt = ultimo.ent || [];
     $("qtdEnviar").textContent = quantosAEnviar() + ".";
     desenharListaEnvio();
     $("caixaConfirmar").hidden = false;
