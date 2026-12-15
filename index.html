@@ -638,8 +638,15 @@ function pararCamara() {
 $("btnPararCamara").onclick = pararCamara;
 
 $("btnDesligar").onclick = () => {
-  const n = fichas.length + pagamentos.length + entregasPorEnviar().length;
-  const texto = (n ? `Atenção: há ${resumoEnvio(fichas.length, pagamentos.length, 0, entregasPorEnviar().length)} por enviar, que serão APAGADAS.\n\n` : "") +
+  // Nunca deixar desligar com coisas por enviar: as cotas cobradas e o resto só existem neste telemóvel e perdiam-se.
+  const nf = fichas.length, np = pagamentos.length, nc = correcoes.length, ne = entregasPorEnviar().length;
+  if (nf + np + nc + ne) {
+    alert(`Não pode desligar este telemóvel: há ${resumoEnvio(nf, np, nc, ne)} por enviar ao programa.\n\n` +
+          "Isto só está guardado neste telemóvel e perdia-se. Ligue o telemóvel à Internet e carregue em \"Enviar para o programa\"; " +
+          "depois de tudo enviado, já pode desligar.");
+    return;
+  }
+  const texto =
     "Desligar este telemóvel do programa apaga tudo o que está guardado nele. Para voltar a usá-lo é preciso um código QR novo.\n\n" +
     "Para confirmar, escreva DESLIGAR:";
   const resposta = prompt(texto, "");
@@ -1537,12 +1544,27 @@ function emEspera() {
 const aEsperar = n => emEspera().some(w => w.numero === n);
 // Decisões do programa (vêm pela nuvem ou dentro de uma lista nova): as fichas corrigidas e as cotas enviadas
 // saem de "à espera do programa" e do telemóvel.
-function aplicarRespostas(decisoes, decisoesCotas, decisoesEntregas, pagas) {
+function aplicarRespostas(decisoes, decisoesCotas, decisoesEntregas, pagas, anuladas) {
   decisoes = Array.isArray(decisoes) ? decisoes : [];
   decisoesCotas = Array.isArray(decisoesCotas) ? decisoesCotas : [];
   decisoesEntregas = Array.isArray(decisoesEntregas) ? decisoesEntregas : [];
   pagas = Array.isArray(pagas) ? pagas : [];
+  anuladas = Array.isArray(anuladas) ? anuladas : [];
   const partes = [];
+  // Cotas com o pagamento desfeito no programa: voltam à lista das cotas para cobrar (se lá não estiverem).
+  if (anuladas.length && listaCotas && Array.isArray(listaCotas.cotas)) {
+    const voltam = anuladas.filter(a => Number(a.numero) > 0 && Number(a.ano) > 0 &&
+      !listaCotas.cotas.some(c => Number(c.numero) === Number(a.numero) && Number(c.ano) === Number(a.ano)))
+      .map(a => ({ numero: Number(a.numero), nome: String(a.nome || ""), rua: String(a.rua || ""), localidade: String(a.localidade || ""),
+                   telefone: String(a.telefone || ""), email: String(a.email || ""), ano: Number(a.ano), valor: Number(a.valor) || 0 }));
+    if (voltam.length) {
+      listaCotas.cotas = listaCotas.cotas.concat(voltam).sort((x, y) => x.numero - y.numero || x.ano - y.ano);
+      guardar(CHAVE_LISTA, listaCotas);
+      partes.push(`desfez o pagamento ${voltam.length === 1 ? "da cota" : "das cotas"} de ` +
+                  voltam.map(c => (c.nome || "n.º " + c.numero) + " " + c.ano).join(", ") +
+                  ` (${voltam.length === 1 ? "voltou" : "voltaram"} à lista para cobrar)`);
+    }
+  }
   // Cotas já pagas no programa (por exemplo, diretamente ao tesoureiro): saem da lista das cotas para cobrar.
   if (pagas.length && listaCotas && Array.isArray(listaCotas.cotas)) {
     const paga = c => pagas.some(p => Number(p.numero) === Number(c.numero) && Number(p.ano) === Number(c.ano));
@@ -1928,13 +1950,13 @@ async function sincronizarNuvem() {
     } catch (e) { tudoBem = false; guardarEstadoNuvem({ erro: "Não foi possível receber a lista: " + (e && e.message || e) }); }
     // 1b) Decisões do programa sobre o que está à espera, e as cotas pagas diretamente ao tesoureiro (saem da lista para
     //     cobrar). Uma caixa antiga (sem respostas) dá 404: ignora. Se nada mudou, a nuvem responde 304 (não descarrega nada).
-    if (emEspera().length || cotasEmEspera().length || entregasEmEspera().length || (listaCotas && (listaCotas.cotas || []).length)) {
+    if (emEspera().length || cotasEmEspera().length || entregasEmEspera().length || listaCotas) {
       try {
         const s = estadoNuvem();
         const r = await pedirNuvem("respostas", { headers: s.quandoResp ? { "If-None-Match": '"' + s.quandoResp + '"' } : {} });
         if (r.status === 200 && (r.headers.get("Content-Type") || "").startsWith("text/plain")) {
           const c = await abrirCifrado(JSON.parse(await r.text()), "GS-RESP");
-          aplicarRespostas(c.decisoes, c.cotas, c.entregas, c.pagas);
+          aplicarRespostas(c.decisoes, c.cotas, c.entregas, c.pagas, c.anuladas);
           guardarEstadoNuvem({ quandoResp: r.headers.get("X-Quando") || "" });
         }
       } catch { }

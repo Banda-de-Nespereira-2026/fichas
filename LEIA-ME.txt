@@ -100,7 +100,8 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    As decisões vão cifradas (só o telemóvel as abre) e só levam o n.º do sócio, o ano da cota e a decisão.
    Sem a nuvem, as decisões seguem dentro da próxima lista de cotas enviada a esse cobrador.
    Se uma cota for paga diretamente ao tesoureiro (no programa), com a nuvem ela sai sozinha da lista das cotas para
-   cobrar do telemóvel do cobrador, com um aviso. Sem a nuvem, sai quando chegar a próxima lista de cotas.
+   cobrar do telemóvel do cobrador, com um aviso. Se o tesoureiro desfizer esse pagamento, a cota volta à lista.
+   Sem a nuvem, isto só acontece quando chegar a próxima lista de cotas.
    Precisa da caixa na nuvem atualizada (Nuvem\worker.js, versão 2).
 
 8) SEM FICHEIROS: A CAIXA NA NUVEM
@@ -120,7 +121,13 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
    nunca vai para lá. O código da caixa está em Nuvem\worker.js (Cloudflare Workers, com um KV ligado com o nome CAIXA).
 
 TELEMÓVEL PERDIDO: Configurações → Telemóveis autorizados → selecione-o → "Retirar autorização".
-Os ficheiros desse telemóvel deixam de ser aceites.
+Os ficheiros desse telemóvel deixam de ser aceites. Antes de retirar, o programa vai buscar à nuvem o que ele já
+enviou e mostra o resumo do cobrador (cotas cobradas, cotas por confirmar, entregas por aceitar e o dinheiro da banda
+que ainda tem consigo); no fim oferece abrir a conta corrente dele. As cotas que ficaram por enviar num telemóvel
+perdido ou estragado não chegam ao programa: registe-as à mão em Cobradores → Conta corrente → "Registar cotas cobradas...".
+
+DESLIGAR O TELEMÓVEL: o botão "Desligar este telemóvel do programa" não deixa desligar enquanto houver fichas, cotas,
+correções ou entregas por enviar (só existem no telemóvel e perdiam-se). Primeiro envie tudo com Internet.
 
 ATUALIZAR A APLICAÇÃO: depois de mudar algum ficheiro, aumente a VERSAO no início do sw.js
 (por exemplo fichas-socios-v2) e carregue os ficheiros de novo.
