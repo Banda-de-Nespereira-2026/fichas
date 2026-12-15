@@ -1,6 +1,6 @@
 {
-  "name": "Fichas de Sócios",
-  "short_name": "Fichas Sócios",
+  "name": "Gestão de Sócios da Banda",
+  "short_name": "Gestão Sócios",
   "description": "Preencher fichas de sócio no telemóvel, mesmo sem Internet, e enviá-las ao programa Gestão de Sócios da Banda.",
   "lang": "pt-PT",
   "start_url": "./",

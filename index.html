@@ -1,13 +1,13 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-PT">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Fichas de Sócios</title>
+<title>Gestão de Sócios da Banda</title>
 <meta name="theme-color" content="#1f4e79">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Fichas Sócios">
+<meta name="apple-mobile-web-app-title" content="Gestão Sócios">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://*.workers.dev">
 <link rel="manifest" href="manifest.webmanifest">
@@ -28,7 +28,9 @@
   header { position: sticky; top: 0; z-index: 5; background: var(--azul); color: #fff; padding: calc(env(safe-area-inset-top) + 12px) 16px 12px;
            display: flex; align-items: center; gap: 10px; }
   @media (prefers-color-scheme: dark) { header { background: #16324f; } }
-  header h1 { font-size: 19px; margin: 0; flex: 1; line-height: 1.2; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; line-height: 1.2; }
+  /* Logótipo da banda (o ícone da aplicação), redondo, com o fundo branco a fazer de aro. */
+  header .logo-topo { width: 42px; height: 42px; border-radius: 50%; background: #fff; flex: none; object-fit: cover; }
   header small { display: block; font-weight: 400; opacity: .85; font-size: 13px; }
   header button { background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 10px; padding: 8px 12px; font-size: 15px; }
   main { padding: 16px 16px calc(env(safe-area-inset-bottom) + 24px); max-width: 640px; margin: 0 auto; }
@@ -83,6 +85,8 @@
   .separadores .contador { margin-left: 4px; }
   input[type=search] { margin-top: 6px; }
   ul.socios-cotas { list-style: none; padding: 0; margin: 0 0 4px; }
+  h3.titulo-lista { font-size: 16px; margin: 18px 4px 8px; }
+  .conta-resumo { text-align: center; }
   ul.socios-cotas > li { background: var(--cartao); border: 1px solid var(--linha); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
   .sc-nome { font-weight: 600; }
   .sc-det { color: var(--cinza); font-size: 14px; overflow-wrap: anywhere; }
@@ -108,6 +112,10 @@
   .formas { display: grid; gap: 8px; }
   .formas label { display: flex; gap: 10px; align-items: center; font-weight: 400; margin: 0; padding: 12px; border: 1px solid var(--linha); border-radius: 10px; }
   .formas input { width: 22px; height: 22px; }
+  .mbway-rotulo { margin-top: 14px; font-size: 14px; color: #555; }
+  .mbway-grande { font-size: 34px; font-weight: 700; letter-spacing: 1px; margin: 2px 0 4px; }
+  .mbway-medio { font-size: 20px; font-weight: 600; margin: 2px 0 4px; word-break: break-word; }
+  .mbway-copiar { font-size: 14px; padding: 6px 12px; border-radius: 10px; }
   .toast { position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 16px); background: #222; color: #fff; padding: 14px 16px;
            border-radius: 12px; font-size: 15px; z-index: 20; opacity: 0; transform: translateY(20px); transition: .25s; pointer-events: none; max-width: 600px; margin: 0 auto; }
   .toast.ver { opacity: 1; transform: none; }
@@ -115,7 +123,8 @@
 </head>
 <body>
 <header>
-  <h1 id="titulo">Fichas de Sócios<small id="subtitulo">Não configurado</small></h1>
+  <img class="logo-topo" src="icone-192.png" alt="" width="42" height="42">
+  <h1 id="titulo">Gestão de Sócios da Banda<small id="subtitulo">Não configurado</small></h1>
   <button id="btnVoltar" hidden>Voltar</button>
 </header>
 <main>
@@ -189,7 +198,7 @@
         <div id="semListaFicheiro">
           <p>Ainda não tem a lista de cotas. Peça-a ao responsável do programa: chega-lhe um ficheiro “Lista_cotas_...”.</p>
           <p class="nota">Guarde o ficheiro no telemóvel e abra-o aqui. Em Android, com a aplicação instalada, é mais simples:
-             no e-mail (ou no WhatsApp), toque no anexo → Partilhar → “Fichas de Sócios”.</p>
+             no e-mail (ou no WhatsApp), toque no anexo → Partilhar → “Gestão de Sócios da Banda”.</p>
         </div>
         <div id="semListaNuvem" hidden>
           <p>Ainda não tem a lista de cotas. Peça ao responsável do programa que a envie: chega sozinha a este telemóvel
@@ -207,6 +216,7 @@
         <p class="vazio" id="cotasVazia" hidden>Não há cotas por cobrar.</p>
       </div>
       <button class="grande secundario" id="btnVerCobradas">✔ Ver as cotas já cobradas</button>
+      <button class="grande secundario" id="btnVerConta" hidden>📒 A minha conta corrente</button>
       <button class="grande secundario" id="btnVerCorrigir" hidden>✏ Atualizar fichas dos sócios</button>
       <button class="grande secundario" id="btnAbrirLista">📂 Abrir a lista de cotas recebida</button>
       <button class="ligacao" id="btnListaReserva" hidden>Sem Internet? Abrir uma lista recebida em ficheiro</button>
@@ -225,6 +235,25 @@
       <ul class="socios-cotas" id="listaCobradas"></ul>
       <p class="vazio" id="cobradasVazia" hidden>Ainda não cobrou nenhuma cota.</p>
       <button class="grande secundario" id="btnVoltarCotas">← Voltar às cotas para cobrar</button>
+    </div>
+
+    <!-- Conta corrente do cobrador: o que o programa já confirmou e o que ainda falta confirmar. -->
+    <div id="painelConta" hidden>
+      <div class="cartao conta-resumo">
+        <h2>A minha conta corrente</h2>
+        <div class="mbway-rotulo">Dinheiro da banda em seu poder</div>
+        <div class="mbway-grande" id="contaSaldo"></div>
+        <p id="contaDetalhe" style="margin:4px 0"></p>
+        <p class="nota" id="contaData"></p>
+      </div>
+      <h3 class="titulo-lista" id="tituloContaEspera">Ainda por confirmar no programa</h3>
+      <ul class="socios-cotas" id="listaContaEspera"></ul>
+      <h3 class="titulo-lista">Confirmado no programa</h3>
+      <ul class="socios-cotas" id="listaConta"></ul>
+      <p class="vazio" id="contaVazia" hidden>Ainda não há movimentos confirmados no programa.</p>
+      <p class="nota">As cotas pagas por MB WAY ou transferência aparecem na lista, mas não contam para o dinheiro em seu poder:
+        esse dinheiro vai direto para a banda.</p>
+      <button class="grande secundario" id="btnVoltarConta">← Voltar às cotas para cobrar</button>
     </div>
 
     <button class="grande secundario" id="btnEnviar" style="margin-top:14px">📤 Enviar para o programa</button>
@@ -246,10 +275,35 @@
       <p id="textoRecebi"></p>
       <label>Forma de pagamento</label>
       <div id="formasPagamento" class="formas"></div>
+      <div id="caixaReferencia" hidden>
+        <button class="grande secundario" id="btnPagarMbway" type="button" hidden style="margin-top:10px">📱 Mostrar ao sócio como pagar por MB WAY</button>
+        <label for="referenciaRecebi" id="rotuloReferencia">Referência</label>
+        <input id="referenciaRecebi" type="text" maxlength="60" autocomplete="off" autocapitalize="characters">
+        <p class="nota" id="ajudaReferencia" style="margin:4px 0 0"></p>
+      </div>
       <label for="dataRecebi">Data</label>
       <input id="dataRecebi" type="date">
       <button class="grande primario" id="btnConfirmarRecebi" style="margin-top:16px">✔ Confirmar</button>
       <button class="grande secundario" id="btnCancelarRecebi">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- ===================== Pagar por MB WAY (ecrã para mostrar ao sócio) ===================== -->
+  <div class="fundo-modal" id="modalMbway" hidden>
+    <div class="modal cartao" role="dialog" aria-modal="true" aria-labelledby="tituloMbway" style="text-align:center">
+      <h2 id="tituloMbway">Pagar por MB WAY</h2>
+      <p class="nota" style="margin-top:0">Na aplicação MB WAY: <b>Enviar dinheiro</b> → escreva o número → o valor → a descrição.</p>
+      <div class="mbway-rotulo">Número MB WAY da banda</div>
+      <div class="mbway-grande" id="mbwayNumero"></div>
+      <button class="secundario mbway-copiar" type="button" data-copiar="mbwayNumero">Copiar o número</button>
+      <div class="mbway-rotulo">Valor</div>
+      <div class="mbway-grande" id="mbwayValor"></div>
+      <div class="mbway-rotulo">Descrição</div>
+      <div class="mbway-medio" id="mbwayDescricao"></div>
+      <button class="secundario mbway-copiar" type="button" data-copiar="mbwayDescricao">Copiar a descrição</button>
+      <p class="nota" id="mbwayEstado" style="min-height:1.2em"></p>
+      <p class="nota">Depois de o sócio pagar, peça-lhe o <b>n.º da operação</b> (aparece no fim, na aplicação dele) e escreva-o na referência.</p>
+      <button class="grande primario" id="btnFecharMbway" type="button">↩ Voltar e escrever a referência</button>
     </div>
   </div>
 
@@ -391,7 +445,7 @@
 <script>
 "use strict";
 // ===================================================================================================
-// Fichas de Sócios — aplicação do telemóvel do programa "Gestão de Sócios da Banda".
+// Gestão de Sócios da Banda — aplicação do telemóvel (trabalha com o programa do computador com o mesmo nome).
 // Funciona sem Internet. As fichas ficam guardadas no telemóvel e são enviadas num ficheiro cifrado
 // (AES-256-GCM) com a chave que o programa deu a este telemóvel (código QR). Só o programa o abre.
 // ===================================================================================================
@@ -480,7 +534,7 @@ function lerCodigo(texto) {
   const m = texto.match(/[#&]cfg=([A-Za-z0-9_-]+)/);
   if (m) texto = PREFIXO_CODIGO + m[1];
   texto = texto.replace(/\s+/g, "");
-  if (!texto.startsWith(PREFIXO_CODIGO)) throw new Error("Este código não é de configuração das Fichas de Sócios.");
+  if (!texto.startsWith(PREFIXO_CODIGO)) throw new Error("Este código não é de configuração das Gestão de Sócios da Banda.");
   let c;
   try { c = JSON.parse(new TextDecoder().decode(b64urlParaBytes(texto.slice(PREFIXO_CODIGO.length)))); }
   catch { throw new Error("O código está incompleto ou foi mal copiado."); }
@@ -612,8 +666,9 @@ function mostrarSeparador(qual) {
   if (qual !== "cotas") vistaCotas = "cotas";
   $("painelCotas").hidden = qual !== "cotas" || vistaCotas !== "cotas";
   $("painelCobradas").hidden = qual !== "cotas" || vistaCotas !== "cobradas";
+  $("painelConta").hidden = qual !== "cotas" || vistaCotas !== "conta";
   try { sessionStorage.setItem("gsf_separador", qual); } catch { }
-  if (qual === "cotas") { desenharCotas(); desenharCobradas(); }
+  if (qual === "cotas") { desenharCotas(); desenharCobradas(); desenharConta(); }
   else { desenharLista(); desenharCorrigir(); desenharCorrigidas(); }
 }
 // No separador Fichas: "fichas" (as fichas e as fichas a corrigir) ou "corrigidas".
@@ -628,6 +683,8 @@ $("btnVoltarFichas").onclick = verFichas;
 $("btnVerCobradas").onclick = () => verVista("cobradas");
 $("btnVerCorrigir").onclick = verFichas;
 $("btnVoltarCotas").onclick = () => verVista("cotas");
+$("btnVerConta").onclick = () => verVista("conta");
+$("btnVoltarConta").onclick = () => verVista("cotas");
 $("sepFichas").onclick = () => mostrarSeparador("fichas");
 $("sepCotas").onclick = () => mostrarSeparador("cotas");
 
@@ -653,6 +710,7 @@ function desenharCotas() {
   const cobradas = pagamentos.length + cotasEmEspera().length;
   $("btnVerCobradas").textContent = `✔ Ver as cotas já cobradas (${cobradas})`;
   $("btnVerCobradas").hidden = cobradas === 0;
+  $("btnVerConta").hidden = !(listaCotas && listaCotas.conta) && cobradas === 0;
   // Atalho para as fichas a corrigir (que estão no separador Fichas).
   const aCorrigir = fichasACorrigir().length;
   $("btnVerCorrigir").hidden = aCorrigir === 0;
@@ -718,16 +776,57 @@ function abrirRecebi(socio, cota) {
   formas.forEach((f, i) => {
     const l = document.createElement("label");
     const r = document.createElement("input"); r.type = "radio"; r.name = "forma"; r.value = f; r.checked = i === 0;
+    r.onchange = mostrarReferencia;
     l.append(r, document.createTextNode(f)); caixa.append(l);
   });
+  $("referenciaRecebi").value = ""; $("referenciaRecebi").classList.remove("erro");
+  mostrarReferencia();
   $("dataRecebi").value = hojeISO(); $("dataRecebi").max = hojeISO();
   $("modalRecebi").hidden = false;
 }
-$("btnCancelarRecebi").onclick = () => { $("modalRecebi").hidden = true; cotaAberta = null; };
+// MB WAY e transferência levam a referência do pagamento (para a banda o encontrar no banco); o dinheiro não.
+function eDinheiro(forma) { return /dinheiro|numer[aá]rio/i.test(forma || ""); }
+function formaEscolhida() { return (document.querySelector('#formasPagamento input:checked') || {}).value || FORMAS_OMISSAO[0]; }
+function mostrarReferencia() {
+  const forma = formaEscolhida();
+  $("caixaReferencia").hidden = eDinheiro(forma);
+  const mbway = /mb ?way/i.test(forma);
+  $("btnPagarMbway").hidden = !mbway || !(listaCotas && listaCotas.mbway);
+  $("rotuloReferencia").textContent = mbway ? "Referência do MB WAY" : "Referência da transferência";
+  $("ajudaReferencia").textContent = mbway
+    ? "Escreva o n.º da operação MB WAY (ou o telemóvel de quem pagou e a hora), como aparece na notificação."
+    : "Escreva a referência ou o descritivo da transferência, como aparece no comprovativo do banco.";
+}
+// Ecrã para o sócio pagar por MB WAY: número da banda, valor e descrição, em letra grande (sem código QR: o MB WAY
+// só lê códigos de comerciantes com contrato).
+$("btnPagarMbway").onclick = () => {
+  if (!cotaAberta || !listaCotas || !listaCotas.mbway) return;
+  const { socio, cota } = cotaAberta;
+  $("mbwayNumero").textContent = listaCotas.mbway;
+  $("mbwayValor").textContent = euros(cota.valor);
+  $("mbwayDescricao").textContent = `Cota ${cota.ano} sócio ${cota.numero || socio.numero}`;
+  $("mbwayEstado").textContent = "";
+  $("modalMbway").hidden = false;
+};
+document.querySelectorAll("#modalMbway [data-copiar]").forEach(b => b.onclick = async () => {
+  const id = b.dataset.copiar;
+  // O número copia-se sem espaços (a aplicação MB WAY aceita-o melhor assim).
+  const texto = id === "mbwayNumero" ? $(id).textContent.replace(/\s/g, "") : $(id).textContent;
+  try { await navigator.clipboard.writeText(texto); $("mbwayEstado").textContent = "Copiado ✔"; }
+  catch { $("mbwayEstado").textContent = "Não foi possível copiar: escreva-o à mão."; }
+});
+$("btnFecharMbway").onclick = () => { $("modalMbway").hidden = true; $("referenciaRecebi").focus(); };
+$("btnCancelarRecebi").onclick =() => { $("modalRecebi").hidden = true; cotaAberta = null; };
 $("btnConfirmarRecebi").onclick = () => {
   if (!cotaAberta) return;
   const { socio, cota } = cotaAberta;
-  const forma = (document.querySelector('#formasPagamento input:checked') || {}).value || FORMAS_OMISSAO[0];
+  const forma = formaEscolhida();
+  const referencia = eDinheiro(forma) ? "" : $("referenciaRecebi").value.replace(/\s+/g, " ").trim().slice(0, 60);
+  if (!eDinheiro(forma) && !referencia) {
+    $("referenciaRecebi").classList.add("erro"); $("referenciaRecebi").focus();
+    $("ajudaReferencia").textContent = "Falta a referência: escreva-a antes de confirmar.";
+    return;
+  }
   const data = $("dataRecebi").value && $("dataRecebi").value <= hojeISO() ? $("dataRecebi").value : hojeISO();
   const novo = pagamentos.filter(p => !(p.numero === cota.numero && p.ano === cota.ano));
   // Nota de cobrança: PREFIXO + n.º do sócio + "-" + contador (B123-0007). O contador grava-se antes da cota,
@@ -736,7 +835,7 @@ $("btnConfirmarRecebi").onclick = () => {
   if (!guardar(CHAVE_NOTAS, contador)) return;
   const nota = `${prefixoNotas()}${cota.numero}-${String(contador).padStart(4, "0")}`;
   const pag = { id: uuid(), numero: cota.numero, nome: socio.nome, ano: cota.ano, valor: cota.valor, metodo: forma, data: isoParaPt(data),
-                registado: agoraISO(), nota, telefone: socio.telefone || "", email: socio.email || "" };
+                registado: agoraISO(), nota, referencia, telefone: socio.telefone || "", email: socio.email || "" };
   novo.push(pag);
   if (!guardar(CHAVE_PAG, novo)) return;
   pagamentos = novo;
@@ -750,7 +849,7 @@ function contadorNotas() { return Math.max(0, Math.floor(Number(ler(CHAVE_NOTAS,
 function prefixoNotas() { return (listaCotas && listaCotas.prefixoNota) || "B"; }
 function textoNota(p) {
   return `${cfg.b}\nCOMPROVATIVO DE PAGAMENTO N.º ${p.nota}\n\n` +
-         `Sócio n.º ${p.numero} — ${p.nome || ""}\nCota de ${p.ano}: ${euros(p.valor)}\nForma de pagamento: ${p.metodo}\n` +
+         `Sócio n.º ${p.numero} — ${p.nome || ""}\nCota de ${p.ano}: ${euros(p.valor)}\nForma de pagamento: ${p.metodo}\n` + (p.referencia ? `Referência: ${p.referencia}\n` : "") +
          `Data: ${p.data}\nCobrador: ${cfg.c || ""}\n\nObrigado pelo seu apoio!`;
 }
 function textoSms(p) { return `${cfg.b}: recebemos a sua cota de ${p.ano} (${euros(p.valor)}). Comprovativo de pagamento n.º ${p.nota}. Obrigado!`; }
@@ -831,6 +930,10 @@ async function importarLista(ficheiro, daNuvem = false) {
                     .filter(c => c.numero > 0 && c.ano > 0),
       // Prefixo das notas de cobrança dos telemóveis (B), dado pelo programa.
       prefixoNota: /^[A-Z]{1,3}$/.test(String(l.prefixoNota || "")) ? String(l.prefixoNota) : (listaCotas && listaCotas.prefixoNota) || "B",
+      // N.º MB WAY da banda (para o sócio pagar); só algarismos, espaços e o +.
+      mbway: String(l.mbway || "").replace(/[^\d+ ]/g, "").trim().slice(0, 20),
+      // Conta corrente do cobrador, tal como está no programa (pode não vir: listas antigas).
+      conta: lerConta(l.conta),
       // Sócios para confirmar/corrigir os dados (podem não vir: listas antigas ou sem pedidos de correção).
       socios: (Array.isArray(l.socios) ? l.socios : []).map(s => ({
         numero: Number(s.numero) || 0, nome: String(s.nome || ""), rua: String(s.rua || ""), localidade: String(s.localidade || ""),
@@ -856,7 +959,7 @@ async function importarLista(ficheiro, daNuvem = false) {
   }
 }
 
-// Ficheiro partilhado para a aplicação (Android: no Gmail, no anexo → Partilhar → Fichas de Sócios).
+// Ficheiro partilhado para a aplicação (Android: no Gmail, no anexo → Partilhar → Gestão de Sócios da Banda).
 // O service worker guardou-o e abriu a aplicação com ?partilha=...
 async function abrirPartilhado() {
   const estado = new URLSearchParams(location.search).get("partilha");
@@ -891,7 +994,7 @@ function erro(campo, texto) {
   const inp = $(campo); if (inp) inp.classList.add("erro");
 }
 function mostrarFoto() {
-  $("imgFoto").src = fotoAtual ? "data:image/jpeg;base64," + fotoAtual : "icone-192.png";
+  $("imgFoto").src = fotoAtual ? "data:image/jpeg;base64," + fotoAtual : "sem-foto.png";
   $("btnTirarFoto").hidden = !fotoAtual;
   $("btnFoto").textContent = fotoAtual ? "📷 Tirar outra" : "📷 Tirar fotografia";
 }
@@ -1032,7 +1135,7 @@ async function criarFicheiro(lista, pags, corrs) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const conteudo = { formato: "GS-FICHAS", versao: 1, telemovel: cfg.id, cobrador: cfg.c, cobradorId: cfg.i, criado: agoraISO(),
                      fichas: lista.map(({ nascimentoIso, ...f }) => f),
-                     pagamentos: (pags || []).map(p => ({ id: p.id, numero: p.numero, ano: p.ano, valor: p.valor, metodo: p.metodo, data: p.data, nota: p.nota || "" })),
+                     pagamentos: (pags || []).map(p => ({ id: p.id, numero: p.numero, ano: p.ano, valor: p.valor, metodo: p.metodo, data: p.data, nota: p.nota || "", referencia: p.referencia || "" })),
                      // Correções de dados: só os campos que mudaram (a data de nascimento vai em dd/mm/aaaa, como no programa).
                      correcoes: (corrs || []).map(c => {
                        const campos = {};
@@ -1085,7 +1188,7 @@ function totaisCotas(pags) {
   pags.forEach(p => { total += Number(p.valor || 0); porForma[p.metodo] = (porForma[p.metodo] || 0) + Number(p.valor || 0); });
   return { total, porForma };
 }
-function linhaCota(p) { return `Nº ${p.numero} ${p.nome || ""} — ${p.ano} — ${euros(p.valor)} — ${p.metodo} (${p.data})` + (p.nota ? ` — comprovativo ${p.nota}` : ""); }
+function linhaCota(p) { return `Nº ${p.numero} ${p.nome || ""} — ${p.ano} — ${euros(p.valor)} — ${p.metodo}${p.referencia ? " ref. " + p.referencia : ""} (${p.data})` + (p.nota ? ` — comprovativo ${p.nota}` : ""); }
 function textoTotais(pags) {
   const t = totaisCotas(pags);
   const formas = Object.entries(t.porForma).map(([f, v]) => `${f} ${euros(v)}`).join("; ");
@@ -1125,7 +1228,7 @@ function desenharCobradas() {
     const nome = document.createElement("div"); nome.className = "sc-nome"; nome.textContent = `N.º ${p.numero} · ${p.nome || ""}`;
     const linha = document.createElement("div"); linha.className = "sc-cota recebida";
     const ano = document.createElement("span"); ano.className = "ano";
-    ano.textContent = `Cota ${p.ano} ✔ ${p.metodo}, ${p.data}` + (p.nota ? ` · comprovativo ${p.nota}` : "");
+    ano.textContent = `Cota ${p.ano} ✔ ${p.metodo}${p.referencia ? " (ref. " + p.referencia + ")" : ""}, ${p.data}` + (p.nota ? ` · comprovativo ${p.nota}` : "");
     const valor = document.createElement("span"); valor.className = "valor"; valor.textContent = euros(p.valor);
     linha.append(ano, valor);
     if (p.nota) {
@@ -1151,6 +1254,73 @@ function desenharCobradas() {
   $("resumoCobradas").textContent = partes.join(" ");
 }
 function desenharHistorico() { desenharCobradas(); }
+
+// ------------------------------------------------------------------ conta corrente do cobrador
+// Vem do programa na lista de cotas: saldo (dinheiro da banda em poder do cobrador), totais e os movimentos confirmados.
+function lerConta(c) {
+  if (!c || typeof c !== "object") return null;
+  const n = v => Number.isFinite(Number(v)) ? Number(v) : 0;
+  return {
+    cobrado: n(c.cobrado), entregue: n(c.entregue), saldo: n(c.saldo),
+    movimentos: (Array.isArray(c.movimentos) ? c.movimentos : []).slice(-200).map(m => ({
+      data: /^\d{4}-\d{2}-\d{2}/.test(String(m.data || "")) ? String(m.data).slice(0, 10) : "",
+      tipo: m.tipo === "entrega" ? "entrega" : "cobranca",
+      numero: Math.floor(n(m.numero)), nome: String(m.nome || "").slice(0, 120), ano: Math.floor(n(m.ano)),
+      valor: n(m.valor), metodo: String(m.metodo || "").slice(0, 40), anulado: !!m.anulado, saldo: n(m.saldo),
+    })),
+  };
+}
+const emDinheiro = p => eDinheiro(p.metodo);
+function desenharConta() {
+  const conta = listaCotas && listaCotas.conta;
+  // Ainda não confirmadas: as que estão só neste telemóvel e as enviadas à espera do programa.
+  const espera = pagamentos.map(p => ({ ...p, estado: "⏳ Por enviar ao programa" }))
+    .concat(cotasEmEspera().map(p => ({ ...p, estado: "📤 Enviada · à espera do programa" })));
+  const dinheiroEspera = espera.filter(emDinheiro).reduce((s, p) => s + Number(p.valor || 0), 0);
+  const saldo = (conta ? conta.saldo : 0) + dinheiroEspera;
+  $("contaSaldo").textContent = euros(saldo);
+  const det = [];
+  if (conta) det.push(`Cobrado em dinheiro: ${euros(conta.cobrado)} · Entregue à banda: ${euros(conta.entregue)}`);
+  if (dinheiroEspera) det.push(`Mais ${euros(dinheiroEspera)} em dinheiro ainda por confirmar no programa.`);
+  $("contaDetalhe").textContent = det.join(" ");
+  $("contaData").textContent = conta && listaCotas.criada
+    ? "Conta do programa de " + new Date(listaCotas.criada).toLocaleString("pt-PT", { dateStyle: "short", timeStyle: "short" }) +
+      ". Atualiza com cada lista de cotas nova."
+    : "O programa ainda não mandou a conta corrente: chega com a próxima lista de cotas.";
+
+  const ulE = $("listaContaEspera"); ulE.innerHTML = "";
+  espera.forEach(p => {
+    const li = document.createElement("li");
+    const nome = document.createElement("div"); nome.className = "sc-nome"; nome.textContent = `N.º ${p.numero} · ${p.nome || ""}`;
+    const linha = document.createElement("div"); linha.className = "sc-cota";
+    const a = document.createElement("span"); a.className = "ano";
+    a.textContent = `Cota ${p.ano} · ${p.metodo}, ${p.data}` + (emDinheiro(p) ? "" : " (não fica consigo)");
+    const v = document.createElement("span"); v.className = "valor"; v.textContent = euros(p.valor);
+    linha.append(a, v);
+    const e = document.createElement("span"); e.className = "estado " + (p.estado.startsWith("⏳") ? "por-enviar" : "enviada"); e.textContent = p.estado;
+    li.append(nome, linha, e); ulE.append(li);
+  });
+  $("tituloContaEspera").hidden = espera.length === 0;
+
+  const ul = $("listaConta"); ul.innerHTML = "";
+  const movs = conta ? conta.movimentos.slice().reverse() : [];
+  movs.forEach(m => {
+    const li = document.createElement("li");
+    const titulo = document.createElement("div"); titulo.className = "sc-nome";
+    titulo.textContent = m.tipo === "entrega" ? "💶 Entrega de dinheiro à banda" : `N.º ${m.numero} · ${m.nome}`;
+    const linha = document.createElement("div"); linha.className = "sc-cota";
+    const a = document.createElement("span"); a.className = "ano";
+    a.textContent = (m.tipo === "entrega" ? "" : `Cota ${m.ano} · ${m.metodo}, `) + isoParaPt(m.data) +
+      (m.anulado ? " · ANULADA" : m.tipo === "cobranca" && !eDinheiro(m.metodo) ? " (não fica consigo)" : "");
+    const v = document.createElement("span"); v.className = "valor";
+    v.textContent = (m.tipo === "entrega" ? "− " : "") + euros(m.valor);
+    if (m.anulado) v.style.textDecoration = "line-through";
+    linha.append(a, v);
+    const s = document.createElement("span"); s.className = "estado"; s.textContent = `Saldo: ${euros(m.saldo)}`;
+    li.append(titulo, linha, s); ul.append(li);
+  });
+  $("contaVazia").hidden = movs.length > 0;
+}
 
 // ------------------------------------------------------------------ correção dos dados dos sócios
 // Campos que o cobrador pode corrigir (todos os da ficha do programa): nome no telemóvel → nome no ecrã.
@@ -1493,8 +1663,8 @@ function marcarEnviado(enviadasIds, enviadosPag, enviadasCorr) {
   if (enviados.length) {
     const hist = ler(CHAVE_HIST, []);
     // A nota e os contactos ficam, para ainda se poder mandar a nota ao sócio depois de enviada a cota ao programa.
-    hist.push({ quando: agoraISO(), cotas: enviados.map(({ id, numero, nome, ano, valor, metodo, data, nota, telefone, email }) =>
-                                                         ({ id, numero, nome, ano, valor, metodo, data, nota, telefone, email })) });
+    hist.push({ quando: agoraISO(), cotas: enviados.map(({ id, numero, nome, ano, valor, metodo, data, nota, referencia, telefone, email }) =>
+                                                         ({ id, numero, nome, ano, valor, metodo, data, nota, referencia, telefone, email })) });
     guardar(CHAVE_HIST, hist);
   }
   if (listaCotas && enviados.length) {

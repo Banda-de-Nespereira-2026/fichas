@@ -1,10 +1,10 @@
 // Guarda a aplicação no telemóvel para funcionar sem Internet.
 // Ao mudar algum ficheiro da aplicação, aumente a VERSAO para os telemóveis receberem a versão nova.
-const VERSAO = "fichas-socios-v18";
-// Ficheiro partilhado para a aplicação (por exemplo, o anexo de um e-mail no Gmail → Partilhar → Fichas de Sócios).
+const VERSAO = "fichas-socios-v20";
+// Ficheiro partilhado para a aplicação (por exemplo, o anexo de um e-mail no Gmail → Partilhar → Gestão de Sócios da Banda).
 // Fica guardado aqui só até a página o abrir.
 const PARTILHA = "fichas-socios-partilha";
-const FICHEIROS = ["./", "index.html", "jsQR.js", "manifest.webmanifest", "icone-192.png", "icone-512.png"];
+const FICHEIROS = ["./", "index.html", "jsQR.js", "manifest.webmanifest", "icone-192.png", "icone-512.png", "sem-foto.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSAO)
