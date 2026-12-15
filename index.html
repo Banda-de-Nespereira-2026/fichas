@@ -252,6 +252,7 @@
         <p class="nota" id="contaDetalhe" style="margin:4px 0"></p>
       </div>
       <button class="grande primario" id="btnNovaEntrega" type="button">💶 Entreguei dinheiro ao tesoureiro</button>
+      <p class="nota" id="contaBloqueio" hidden style="color:#b3261e;font-weight:600"></p>
       <ul class="socios-cotas" id="listaConta"></ul>
       <p class="vazio" id="contaVazia" hidden>Ainda não cobrou nenhuma cota em dinheiro.</p>
       <p class="nota">Só as cotas recebidas em dinheiro somam (o MB WAY e a transferência vão direto para a banda).
@@ -1352,7 +1353,18 @@ function lerValor(texto) {
   const v = Number(t);
   return /^\d+(\.\d{1,2})?$/.test(t) && v > 0 && v <= 100000 ? Math.round(v * 100) / 100 : 0;
 }
+/** Texto a explicar porque não se pode registar entrega agora ("" = pode). */
+function motivoBloqueioEntrega() {
+  const porEnviar = pagamentos.length, emEspera = cotasEmEspera().length;
+  if (!porEnviar && !emEspera) return "";
+  return "Ainda há cotas por aceitar pelo programa" +
+    (porEnviar ? ` (${porEnviar} por enviar` + (emEspera ? `, ${emEspera} à espera do programa)` : ")") : ` (${emEspera} à espera do programa)`) +
+    ". Só pode registar a entrega de dinheiro depois de o tesoureiro as aceitar" + (porEnviar ? ": envie-as primeiro." : ".");
+}
+
 $("btnNovaEntrega").onclick = () => {
+  const bloqueio = motivoBloqueioEntrega();
+  if (bloqueio) { aviso(bloqueio); desenharConta(); return; }
   $("textoEntrega").textContent = `Tem consigo ${euros(saldoConta())} da banda. Registe o dinheiro que entregou ao tesoureiro ` +
     "(em mão, por MB WAY ou por transferência). Desconta quando o tesoureiro a aceitar.";
   $("valorEntrega").value = ""; $("referenciaEntrega").value = ""; $("notaEntrega").value = "";
@@ -1410,6 +1422,11 @@ function desenharConta() {
   $("contaSaldo").textContent = euros(saldo);
   const porAceitar = entregas.reduce((s, e) => s + Number(e.valor || 0), 0);
   $("contaDetalhe").textContent = porAceitar ? `Entregas à espera do tesoureiro: ${euros(porAceitar)} (ainda não descontadas).` : "";
+  // Enquanto houver cotas por aceitar no programa, não se regista entrega (primeiro as cotas, depois o dinheiro).
+  const bloqueio = motivoBloqueioEntrega();
+  $("btnNovaEntrega").disabled = !!bloqueio;
+  $("contaBloqueio").hidden = !bloqueio;
+  $("contaBloqueio").textContent = bloqueio;
   const ul = $("listaConta"); ul.innerHTML = "";
   const linha = (titulo, texto, valor, estado, classe, anular) => {
     const li = document.createElement("li");
