@@ -55,6 +55,7 @@ As fichas seguem para o programa Gestão de Sócios num ficheiro protegido (cifr
     para falar com o tesoureiro.
     Enquanto houver cotas por aceitar (por enviar ou à espera do programa), o botão fica desligado: primeiro
     envie as cotas e espere que o tesoureiro as aceite; só depois registe a entrega.
+    Também fica desligado se não tiver dinheiro da banda em seu poder, e não se pode entregar mais do que o que tem.
    A cota sai da lista das cotas para cobrar e passa para "Ver as cotas já cobradas", onde cada uma aparece
    marcada "Por enviar" (ainda só no telemóvel; pode ser anulada) ou "Enviada · à espera do programa" (com a data do envio).
    Para enviar: "Enviar para o programa" (segue no mesmo ficheiro que as fichas). O ecrã mostra a lista das cotas e os totais,

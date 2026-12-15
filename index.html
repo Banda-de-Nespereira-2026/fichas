@@ -1354,9 +1354,18 @@ function lerValor(texto) {
   return /^\d+(\.\d{1,2})?$/.test(t) && v > 0 && v <= 100000 ? Math.round(v * 100) / 100 : 0;
 }
 /** Texto a explicar porque não se pode registar entrega agora ("" = pode). */
+/** Dinheiro da banda que o cobrador ainda tem para entregar (o saldo menos as entregas à espera do tesoureiro). */
+function dinheiroParaEntregar() {
+  return Math.round((saldoConta() - entregas.reduce((s, e) => s + Number(e.valor || 0), 0)) * 100) / 100;
+}
 function motivoBloqueioEntrega() {
   const porEnviar = pagamentos.length, emEspera = cotasEmEspera().length;
-  if (!porEnviar && !emEspera) return "";
+  if (!porEnviar && !emEspera) {
+    if (dinheiroParaEntregar() <= 0)
+      return entregas.length ? "Já registou a entrega de todo o dinheiro da banda que tinha (à espera do tesoureiro)."
+                             : "Não tem dinheiro da banda em seu poder: não há nada para entregar.";
+    return "";
+  }
   return "Ainda há cotas por aceitar pelo programa" +
     (porEnviar ? ` (${porEnviar} por enviar` + (emEspera ? `, ${emEspera} à espera do programa)` : ")") : ` (${emEspera} à espera do programa)`) +
     ". Só pode registar a entrega de dinheiro depois de o tesoureiro as aceitar" + (porEnviar ? ": envie-as primeiro." : ".");
@@ -1365,7 +1374,7 @@ function motivoBloqueioEntrega() {
 $("btnNovaEntrega").onclick = () => {
   const bloqueio = motivoBloqueioEntrega();
   if (bloqueio) { aviso(bloqueio); desenharConta(); return; }
-  $("textoEntrega").textContent = `Tem consigo ${euros(saldoConta())} da banda. Registe o dinheiro que entregou ao tesoureiro ` +
+  $("textoEntrega").textContent = `Tem ${euros(dinheiroParaEntregar())} da banda para entregar. Registe o dinheiro que entregou ao tesoureiro ` +
     "(em mão, por MB WAY ou por transferência). Desconta quando o tesoureiro a aceitar.";
   $("valorEntrega").value = ""; $("referenciaEntrega").value = ""; $("notaEntrega").value = "";
   $("valorEntrega").classList.remove("erro"); $("referenciaEntrega").classList.remove("erro"); $("erroEntrega").textContent = "";
@@ -1397,9 +1406,14 @@ $("btnConfirmarEntrega").onclick = () => {
     $("referenciaEntrega").classList.add("erro"); $("referenciaEntrega").focus();
     $("erroEntrega").textContent = "Falta a referência: escreva-a antes de registar."; return;
   }
-  const porDescontar = saldoConta() - entregas.reduce((s, e) => s + Number(e.valor || 0), 0);
-  if (valor > porDescontar + 0.005 &&
-      !confirm(`O valor (${euros(valor)}) é mais do que tem consigo (${euros(Math.max(0, porDescontar))}). Registar mesmo assim?`)) return;
+  // Não se entrega mais do que o dinheiro da banda que tem consigo.
+  const tem = dinheiroParaEntregar();
+  if (valor > tem + 0.005) {
+    $("valorEntrega").classList.add("erro"); $("valorEntrega").focus();
+    $("erroEntrega").textContent = tem > 0 ? `Só tem ${euros(tem)} da banda para entregar: o valor não pode ser maior.`
+                                           : "Não tem dinheiro da banda em seu poder para entregar.";
+    return;
+  }
   const data = $("dataEntrega").value && $("dataEntrega").value <= hojeISO() ? $("dataEntrega").value : hojeISO();
   const nova = { id: uuid(), valor, metodo: forma, referencia, data: isoParaPt(data),
                  nota: $("notaEntrega").value.replace(/\s+/g, " ").trim().slice(0, 60), registada: agoraISO() };
